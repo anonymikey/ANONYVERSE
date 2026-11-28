@@ -18,6 +18,7 @@ await kv([["SET", "anv:cfg", JSON.stringify({
 }})]]);
 const { GET: browse } = await import("../api/browse.js");
 const { normSport } = await import("../api/_lib.js");
+const { callProvider, XCASPER, DAVETECH } = await import("../api/_providers.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
 
@@ -42,6 +43,29 @@ test("sports normalizer preserves match metadata from common provider fields", (
   assert.deepEqual(it.score, { home: 1, away: 0 });
   assert.equal(it.startTime, "2026-11-29T15:00:00Z");
   assert.equal(it.media, "https://media.example/match.m3u8");
+});
+test("provider envelopes are validated and browser-compatible headers are sent", async () => {
+  const original = globalThis.fetch; let headers;
+  globalThis.fetch = async (_u, opts) => { headers = opts.headers; return Response.json({ status: true, result: { ok: 1 } }); };
+  const d = await callProvider({ id: "davetech", base: "https://davetech.example", check: "status", auth: { type: "none" }, ops: { ping: "/ping" } }, "ping", {}, new Request("https://anonymiketech.com/"));
+  assert.equal(d.status, true); assert.match(headers["User-Agent"], /ANONYVERSE/);
+  globalThis.fetch = async () => Response.json({ status: false, error: "upstream unavailable" });
+  await assert.rejects(() => callProvider({ id: "davetech", base: "https://davetech.example", check: "status", auth: { type: "none" }, ops: { ping: "/ping" } }, "ping", {}, new Request("https://anonymiketech.com/")), /unsuccessful response/);
+  globalThis.fetch = original;
+});
+test("XCasper search and Dave Tech trailer operations use their mapped contracts", async () => {
+  const original = globalThis.fetch; const urls = [];
+  globalThis.fetch = async (u) => {
+    urls.push(String(u));
+    if (String(u).includes("movieapi.xcasper.space")) return Response.json({ success: true, data: { items: [{ subjectId: "x1", title: "Avatar" }] } });
+    return Response.json({ status: true, result: { results: [{ video_id: "tr1", title: "Avatar trailer" }] } });
+  };
+  const req = new Request("https://anonymiketech.com/");
+  const x = await callProvider(XCASPER, "search", { q: "Avatar", page: 1 }, req);
+  const d = await callProvider(DAVETECH, "trailer-search", { q: "Avatar" }, req);
+  assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1");
+  assert.match(urls[0], /subjectType=0/); assert.match(urls[1], /type=video/);
+  globalThis.fetch = original;
 });
 test("admin needs a token and a CSRF header", async () => {
   assert.equal((await admin.GET(new Request("https://x/api/admin?a=state"))).status, 401);

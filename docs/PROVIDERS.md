@@ -1,0 +1,42 @@
+# Provider integrations
+
+ANONYVERSE keeps provider credentials server-side and routes catalogue requests through the provider router. A provider must return a successful HTTP response and, where documented, a successful application-level envelope before its result is accepted.
+
+## FRAMEX
+
+- Base: `https://framex.wolvarex.com/api`
+- Authentication: `X-API-Key` from `FRAMEX_API_KEY`
+- Role: primary movies, shows, anime, live TV, sports, and playback provider
+- Playback: enabled through the existing signed URL flow. Signed URLs are not cached and are refreshed by the client before expiry.
+
+## XCasper
+
+- Base: `https://movieapi.xcasper.space`
+- Authentication: none
+- Application envelope: `success: true` is required
+- Request compatibility: calls send a browser-compatible User-Agent because requests without one currently receive HTTP 403 from the provider.
+- Mapped operations:
+  - `trending`: `/api/trending?page={page}&perPage=40`
+  - `popular-movies`: `/api/hot`
+  - `popular-series`: `/api/trending?page={page}&perPage=40`
+  - `search`: `/api/search?keyword={q}&page={page}&perPage=40&subjectType=0`
+  - `detail`: `/api/detail?subjectId={id}`
+- Live verification: search and detail were verified with `Avatar`; the platform router returned XCasper items, including title, year, rating, poster, and cast data.
+- Playback status: **guarded and disabled**. XCasper `/api/play` and `/api/bff/stream` currently return HTTP 502 with `fetch failed` for the tested movie. The stream operation is intentionally not mapped, so a failed XCasper upstream cannot add latency to FRAMEX playback failover. Re-enable only after the provider returns a playable URL or a verified range-capable stream.
+
+## Dave Tech Apis
+
+- Base: `https://obitotechapis.devs.surf`
+- Authentication: none
+- Application envelope: `status: true` is required; HTTP 200 alone is not enough
+- Mapped operation:
+  - `trailer-search`: `/api/search?q={q}%20trailer&type=video&limit=1`
+- Live verification:
+  - `/ping` returned `status: true`.
+  - `/youtube/music/search?q=Tems&type=songs&limit=1` returned a song result.
+  - `/api/search?q=Avatar%20trailer&type=video&limit=1` returned the official YouTube video ID `5PSNL1qE6VY`.
+- Deliberately excluded: downloader/converter routes, scraped Spotify tokens, NSFW, stalker, proxy, and social-download categories.
+
+## Routing defaults
+
+FRAMEX remains the first provider for existing movie and playback operations. XCasper is available as a movie catalogue/detail fallback. Dave Tech is available for validated trailer discovery. The admin panel can inspect provider health, mapped operations, raw responses, and routing order.

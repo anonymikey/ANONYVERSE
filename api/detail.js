@@ -18,7 +18,7 @@ function shape(d) {
     title: findKey(d, ["title", "name"]) ?? "", overview: String(findKey(d, ["description", "overview", "synopsis", "plot", "summary"]) ?? ""),
     year: String(findKey(d, ["releaseDate", "year"]) ?? "").slice(0, 4), rating: rating ? String(rating) : "", runtime: mins(findKey(d, ["duration", "runtime"])),
     genres: (Array.isArray(g) ? g.map((x) => (typeof x === "string" ? x : x.name)) : String(g ?? "").split(/[,/]/)).map((s) => s.trim()).filter(Boolean).slice(0, 6),
-    cast: arr(findKey(d, ["staffList", "cast", "casts", "actors", "staff", "credits"])).map(person).filter((c) => c.name).slice(0, 24), seasons,
+    cast: arr(findKey(d, ["staffList", "stars", "cast", "casts", "actors", "staff", "credits"])).map(person).filter((c) => c.name).slice(0, 24), seasons,
   };
 }
 
