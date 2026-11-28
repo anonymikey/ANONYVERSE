@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 :root{--bg:#0d0d10;--panel:#17171d;--line:#272730;--ink:#f4f4f6;--muted:#9c9ca8;--red:#e50914;--red2:#ff3b47;--nav:72px;color-scheme:dark}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}

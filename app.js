@@ -379,7 +379,9 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
   clearTimeout(stallT); if (!lastS || lastS.type === "embed") return;
   stallT = setTimeout(() => {
     if (!cur || vid.readyState >= 2) return;
-    if (++stalls > 2) { ld.classList.add("off"); st.textContent = "This source isn’t responding. Try a lower quality, another title, or tap Report."; return; }
+    if (++stalls > 4) { ld.classList.add("off"); st.textContent = "This source isn’t responding. Try a lower quality, another title, or tap Report."; return; }
+    const rs = $("#res");
+    if (cur.k === "title" && rs.selectedIndex < rs.options.length - 1) { rs.selectedIndex++; st.textContent = `Slow stream, trying ${rs.value}p…`; refresh(); return; }
     (cur.skip ||= []).push(lastS.provider); st.textContent = "Source is slow, trying another…"; refresh();
   }, 15000);
 }
@@ -400,7 +402,7 @@ function setSource(s, pos, play) {
   hls?.destroy(); hls = null; st.textContent = "";
   if (s.type === "embed") { vid.pause(); vid.hidden = true; frm.hidden = false; frm.onload = () => ld.classList.add("off"); frm.src = s.url; return; }
   frm.hidden = true; frm.removeAttribute("src"); vid.hidden = false;
-  vid.addEventListener("loadedmetadata", () => { if (pos > 0 && isFinite(vid.duration) && pos < vid.duration - 2) vid.currentTime = pos; if (play) vid.play().catch(() => { pb.innerHTML = ico("play", 18) + " Tap to play"; pb.hidden = false; ld.classList.add("off"); }); }, { once: true });
+  vid.onloadedmetadata = () => { if (pos > 0 && isFinite(vid.duration) && pos < vid.duration - 2) vid.currentTime = pos; if (play) vid.play().catch(() => { pb.innerHTML = ico("play", 18) + " Tap to play"; pb.hidden = false; ld.classList.add("off"); }); };
   if (s.type === "hls" && !vid.canPlayType("application/vnd.apple.mpegurl") && window.Hls?.isSupported()) {
     hls = new Hls(); hls.loadSource(s.url); hls.attachMedia(vid); hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) onFail(); });
   } else { vid.src = s.url; vid.load(); }
@@ -416,8 +418,9 @@ async function refresh(resumeAt) {
   } catch (e) { ld.classList.add("off"); st.textContent = `Couldn’t start playback (${e.message}).`; }
   finally { recovering = false; }
 }
+const mediaErr = () => { const e = vid.error; return e ? ["", "aborted", "network error", "decode error", "source not supported"][e.code] || "code " + e.code : "unknown"; };
 function onFail() { if (!cur || !(vid.getAttribute("src") || hls)) return;
-  if (lastS && lastS.type === "file" && !lastS.triedHls && window.Hls?.isSupported() && /m3u8|manifest|playlist/i.test(lastS.url)) { lastS.triedHls = true; setSource({ url: lastS.url, type: "hls" }, 0, true); return; } if (++fails > 3) { ld.classList.add("off"); st.textContent = "Playback keeps failing. Try another quality or title."; return; } if (fails >= 2 && lastS?.provider) (cur.skip ||= []).push(lastS.provider); refresh(); }
+  if (lastS && lastS.type === "file" && !lastS.triedHls && window.Hls?.isSupported() && /m3u8|manifest|playlist/i.test(lastS.url)) { lastS.triedHls = true; setSource({ url: lastS.url, type: "hls" }, 0, true); return; } if (++fails > 3) { ld.classList.add("off"); st.textContent = "Playback keeps failing (" + mediaErr() + "). Try another quality or title."; return; } if (fails >= 2 && lastS?.provider) (cur.skip ||= []).push(lastS.provider); refresh(); }
 vid.addEventListener("error", onFail);
 vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); pb.hidden = true; st.textContent = ""; });
 vid.addEventListener("waiting", () => ld.classList.remove("off"));

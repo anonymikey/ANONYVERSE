@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { pickList, HttpError } from "./_lib.js";
+import { pickList, findUrl, HttpError } from "./_lib.js";
 import { kv, toObj, persistent, storeState } from "./_store.js";
 import { loadConfig, saveConfig, callProvider, assertPublicUrl, safeUrl, OPS, DOMAINS } from "./_providers.js";
 import { breaker } from "./_router.js";
@@ -36,6 +36,32 @@ function endpoints(j) {
     for (const [k, v] of Object.entries(o)) walk(v, d + 1, o.name || o.category || tag || k);
   };
   walk(j, 0, ""); return out;
+}
+
+const STREAM_OPS = ["stream", "anime-stream", "tv1-stream", "tv2-stream"];
+// Fetches the first KB of a playback URL the way a browser would, and explains what came back.
+async function probeUrl(first, site) {
+  let url = first;
+  for (let hop = 0; hop < 4; hop++) {
+    const pu = await assertPublicUrl(url), t = Date.now();
+    const r = await fetch(pu, { headers: { Range: "bytes=0-1023", Referer: site + "/", Origin: site, "User-Agent": "Mozilla/5.0" }, redirect: "manual", signal: AbortSignal.timeout(10000) });
+    const loc = r.headers.get("location");
+    if (r.status >= 300 && r.status < 400 && loc) { url = new URL(loc, pu).href; continue; }
+    let head = "", bytes = 0;
+    if (r.body && r.status < 400) { const rd = r.body.getReader(); const { value } = await rd.read(); await rd.cancel().catch(() => {}); bytes = value?.length || 0; head = Buffer.from(value || []).subarray(0, 200).toString("latin1"); }
+    const ct = r.headers.get("content-type") || "", cr = r.headers.get("content-range") || "", media = /^(video|audio)\//i.test(ct), hls = /mpegurl/i.test(ct) || head.startsWith("#EXTM3U");
+    let verdict;
+    if (r.status === 206 && cr) verdict = "Healthy: the media is served with Range support (206), so seeking works.";
+    else if (r.status === 200 && media) verdict = "Plays, but the server ignored the Range request (200). Seeking may fail on long videos.";
+    else if (hls) verdict = "HLS playlist detected. The player uses hls.js for these.";
+    else if (/text\/html/i.test(ct)) verdict = "Got a web page, not media. The URL is wrong, expired or blocked.";
+    else if (r.status === 401 || r.status === 403) verdict = `Blocked (${r.status}). The link may be expired or need a different Referer.`;
+    else if (r.status === 404 || r.status === 410) verdict = `Not found or expired (${r.status}).`;
+    else if (r.status >= 500) verdict = `The media server returned an error (${r.status}).`;
+    else verdict = `Unexpected response (${r.status}, ${ct || "no content-type"}).`;
+    return { status: r.status, contentType: ct, contentRange: cr, acceptRanges: r.headers.get("accept-ranges") || "", contentLength: r.headers.get("content-length") || "", host: pu.hostname, hops: hop, ms: Date.now() - t, bytes, verdict, ok: r.status === 206 || (r.status === 200 && (media || hls)) };
+  }
+  throw new HttpError(502, "Too many redirects");
 }
 
 async function probe(p, domain, op, request) {
@@ -101,8 +127,19 @@ async function handle(request) {
       const vars = { ...PV, ...(body.vars || {}) }, t = Date.now();
       try {
         const d = await callProvider(p, body.op, vars, request, 10000), list = pickList(d);
-        return no({ ok: true, ms: Date.now() - t, url: safeUrl(p, body.op, vars), count: list.length, topKeys: Object.keys(d || {}).slice(0, 20), sample: JSON.stringify(list[0] ?? d, null, 1).slice(0, 1800) });
+        const f = list[0] || {}; return no({ ok: true, ms: Date.now() - t, url: safeUrl(p, body.op, vars), count: list.length, firstId: f.contentId ?? f.subjectId ?? f.id ?? null, firstTitle: f.title ?? f.name ?? null, topKeys: Object.keys(d || {}).slice(0, 20), sample: JSON.stringify(list[0] ?? d, null, 1).slice(0, 1800) });
       } catch (e) { return no({ ok: false, ms: Date.now() - t, url: safeUrl(p, body.op, vars), error: e.message, status: e.status }); }
+    }
+    if (a === "probe" && post) {
+      const cfg = await loadConfig(true), p = cfg.providers[body.provider];
+      if (!p || !STREAM_OPS.includes(body.op)) return no({ error: "Pick a provider and a stream operation (stream, anime-stream, tv1-stream or tv2-stream)." }, 400);
+      const vars = { ...PV, ...(body.vars || {}) }, site = (process.env.SITE_URL || new URL(request.url).origin).replace(/\/$/, "");
+      try {
+        const d = await callProvider(p, body.op, vars, request, 10000);
+        const url = d?.url ?? findUrl(d, /proxy|^url|stream|src|play/i) ?? findUrl(d, /embed/i);
+        if (!url) return no({ error: "The provider answered but no playable URL was found in the response.", sample: JSON.stringify(d).slice(0, 700) });
+        return no(await probeUrl(url, site));
+      } catch (e) { return no({ error: e.message, status: e.status }); }
     }
     if (a === "discover" && post) {
       const base = String(body.base || "").trim().replace(/\/$/, ""); await assertPublicUrl(base);

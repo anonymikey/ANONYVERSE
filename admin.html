@@ -7,6 +7,7 @@
 <title>ANONYVERSE Admin</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <style>
+[hidden]{display:none!important}
 :root{--bg:#0d0d10;--panel:#17171d;--line:#272730;--ink:#f4f4f6;--muted:#9c9ca8;--red:#e50914;--ok:#2ecc71;--warn:#f5a623;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
@@ -117,6 +118,8 @@ $("#main").addEventListener("click",async e=>{
   if(act==="discover")return discover();
   if(act==="use"){const row=b.closest("tr"),op=row.querySelector("select").value,prov=$("#epProv").value,i=+row.dataset.i,ep=S.disc.endpoints[i];const params=(ep.params||[]).map(x=>`${x}={${x}}`).join("&");S.cfg.providers[prov].ops[op]=ep.path+(params?"?"+params:"");return saveCfg(`Mapped ${op}`)}
   if(act==="runtest")return runTest();
+  if(act==="probe")return runProbe();
+  if(act==="fillid")return fillId();
 });
 
 function editor(id){
@@ -184,7 +187,7 @@ V.Tester=()=>{
   const id=S.testP&&S.cfg.providers[S.testP]?S.testP:P()[0].id;
   $("#main").innerHTML=`<h2 style="margin:0">Tester</h2><div class="muted sm">Runs one operation and shows exactly what the provider returns. Paste the output to your developer if a section looks wrong.</div>
   <div class="c form"><div class="g2"><label>Provider<select id="tp">${P().map(x=>`<option value="${x.id}" ${x.id===id?"selected":""}>${esc(x.name||x.id)}</option>`).join("")}</select></label><label>Operation<select id="to"></select></label></div>
-  <label>Variables (JSON) <small id="tv"></small><textarea id="tj" rows="3">{"page":1,"q":"man","country":"ke"}</textarea></label><div class="row"><button class="btn red" data-act="runtest">Run test</button></div><div id="tres"></div></div>`;
+  <label>Variables (JSON) <small id="tv"></small><textarea id="tj" rows="3">{"page":1,"q":"man","country":"ke","resolution":"720"}</textarea></label><div class="row"><button class="btn red" data-act="runtest">Run test</button><button class="btn" data-act="fillid">Fill an id from the catalog</button><button class="btn" data-act="probe">Probe stream</button></div><div class="muted sm">Probe works with the stream operations (stream, anime-stream, tv1-stream, tv2-stream). It fetches the playback link from the server and reports whether it is playable and seekable.</div><div id="tres"></div></div>`;
   const fillOps=()=>{const p=S.cfg.providers[$("#tp").value];$("#to").innerHTML=Object.keys(p.ops||{}).map(o=>`<option ${o==="sports-live"?"selected":""}>${o}</option>`).join("");hint()};
   const hint=()=>{$("#tv").textContent="uses: "+(S.ops[$("#to").value]?.v||"nothing")};
   $("#tp").onchange=fillOps;$("#to").onchange=hint;fillOps();
@@ -194,6 +197,19 @@ async function runTest(){
   $("#tres").innerHTML='<span class="muted">Running…</span>';
   try{const r=await api("test",{provider:$("#tp").value,op:$("#to").value,vars});
     $("#tres").innerHTML=`<div class="row"><span class="tag ${r.ok?"ok":"no"}">${r.ok?"OK":"Failed"}${r.status?" "+r.status:""}</span><span class="muted sm">${r.ms} ms</span>${r.ok?`<span class="muted sm">${r.count} items</span>`:""}</div><div class="muted sm" style="word-break:break-all;margin:.4rem 0">${esc(r.url)}</div>${r.ok?`<div class="muted sm">Top-level keys: ${esc((r.topKeys||[]).join(", "))}</div><pre>${esc(r.sample)}</pre>`:`<div class="warn">${esc(r.error)}</div>`}`}
+  catch(e){$("#tres").innerHTML=`<div class="warn">${esc(e.message)}</div>`}
+}
+async function fillId(){
+  const p=S.cfg.providers[$("#tp").value],op=p.ops.trending?"trending":p.ops.search?"search":null;
+  if(!op)return toast("This provider has no trending or search operation");
+  try{const r=await api("test",{provider:p.id,op,vars:{q:"man",page:1}});if(!r.firstId)return toast("No id found in the response");
+    let v={};try{v=JSON.parse($("#tj").value||"{}")}catch{}v.id=String(r.firstId);$("#tj").value=JSON.stringify(v);toast("Filled id "+r.firstId+(r.firstTitle?" ("+r.firstTitle+")":""))}catch(e){toast(e.message)}
+}
+async function runProbe(){
+  let vars;try{vars=JSON.parse($("#tj").value||"{}")}catch{return toast("Variables must be valid JSON")}
+  $("#tres").innerHTML='<span class="muted">Probing…</span>';
+  try{const r=await api("probe",{provider:$("#tp").value,op:$("#to").value,vars});
+    $("#tres").innerHTML=r.error?`<div class="warn">${esc(r.error)}${r.status?" ("+r.status+")":""}${r.sample?`<pre>${esc(r.sample)}</pre>`:""}</div>`:`<div class="row"><span class="tag ${r.ok?"ok":"no"}">${r.ok?"Playable":"Problem"}</span><span class="muted sm">${r.ms} ms · HTTP ${r.status}</span></div><div style="margin:.5rem 0"><b>${esc(r.verdict)}</b></div><table><tr><th>Media host</th><td>${esc(r.host)}</td></tr><tr><th>Content-Type</th><td>${esc(r.contentType)||"-"}</td></tr><tr><th>Content-Range</th><td>${esc(r.contentRange)||"-"}</td></tr><tr><th>Accept-Ranges</th><td>${esc(r.acceptRanges)||"-"}</td></tr><tr><th>Content-Length</th><td>${esc(r.contentLength)||"-"}</td></tr><tr><th>Redirects</th><td>${r.hops}</td></tr></table>`}
   catch(e){$("#tres").innerHTML=`<div class="warn">${esc(e.message)}</div>`}
 }
 boot();

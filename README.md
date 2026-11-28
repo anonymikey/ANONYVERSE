@@ -17,3 +17,8 @@ Open `/admin`. Providers, routing/failover, live health, endpoints, usage and a 
 ## Routes
 - `/api/browse`, `/api/detail`, `/api/play`: public, routed through the providers you configure
 - `/api/admin`: admin only (signed cookie)
+
+## Development
+- `npm test` runs the offline test suite (all provider traffic is mocked).
+- `MANUS_PROMPT.md` is the engineering brief and roadmap for AI-assisted development.
+- Local dev: `npm i -g vercel`, create `.env.local`, then `vercel dev`.

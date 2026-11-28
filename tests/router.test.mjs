@@ -1,0 +1,39 @@
+// Run with: npm test   (offline: all provider traffic is mocked)
+import test from "node:test";
+import assert from "node:assert/strict";
+
+process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x";
+globalThis.fetch = async (u) => {
+  u = String(u);
+  if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+  if (u.includes("framex") && u.includes("movies/trending")) return new Response('{"error":"This API key is not allowed for this domain"}', { status: 403 });
+  if (u.includes("backup.example") && u.includes("/live")) return new Response(JSON.stringify({ matches: [{ id: "m1", homeTeam: { name: "AAA" }, awayTeam: { name: "BBB" }, status: "live", stream: "https://x/y.m3u8" }] }), { status: 200 });
+  if (u.includes("backup.example") && u.includes("/trend")) return new Response(JSON.stringify({ results: [{ id: "7", title: "Backup Movie", year: 2024 }] }), { status: 200 });
+  return new Response("{}", { status: 404 });
+};
+const { kv } = await import("../api/_store.js");
+await kv([["SET", "anv:cfg", JSON.stringify({
+  providers: { framex: { enabled: true, ops: {} }, backup: { id: "backup", name: "Backup", base: "https://backup.example.com", enabled: true, auth: { type: "header", name: "X-Key", env: "MYKEY" }, ops: { "sports-live": "/live", trending: "/trend?page={page}" } } },
+  domains: { sports: { mode: "auto", order: ["framex", "backup"] }, movies: { mode: "auto", order: ["framex", "backup"] }, anime: {}, livetv: {} },
+})]]);
+const { GET: browse } = await import("../api/browse.js");
+const admin = await import("../api/admin.js");
+const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
+
+test("empty provider result fails over to the next provider", async () => {
+  const r = await (await get("s=sports-live")).json();
+  assert.equal(r.provider, "backup"); assert.equal(r.items[0].title, "AAA vs BBB"); assert.equal(r.items[0].p, "backup");
+});
+test("a 403 from the first provider fails over", async () => {
+  const r = await (await get("s=trending")).json();
+  assert.equal(r.provider, "backup"); assert.equal(r.items[0].title, "Backup Movie");
+});
+test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
+test("admin needs a token and a CSRF header", async () => {
+  assert.equal((await admin.GET(new Request("https://x/api/admin?a=state"))).status, 401);
+  assert.equal((await admin.POST(new Request("https://x/api/admin?a=login", { method: "POST", body: JSON.stringify({ token: "bad" }) }))).status, 401);
+  const ok = await admin.POST(new Request("https://x/api/admin?a=login", { method: "POST", body: JSON.stringify({ token: process.env.ADMIN_TOKEN }) }));
+  assert.equal(ok.status, 200); const ck = ok.headers.get("set-cookie").split(";")[0];
+  assert.equal((await admin.GET(new Request("https://x/api/admin?a=state", { headers: { cookie: ck } }))).status, 200);
+  assert.equal((await admin.POST(new Request("https://x/api/admin?a=reset", { method: "POST", headers: { cookie: ck }, body: "{}" }))).status, 400);
+});
