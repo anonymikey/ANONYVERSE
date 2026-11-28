@@ -14,7 +14,7 @@ export const fail = (e) => json({ error: e instanceof HttpError ? e.message : "U
 export function pickList(d, depth = 0) {
   if (Array.isArray(d)) return d;
   if (!d || typeof d !== "object" || depth > 2) return [];
-  for (const k of ["results", "items", "subjects", "list", "channels", "matches", "countries", "data"]) {
+  for (const k of ["results", "items", "subjects", "subjectList", "movie", "movies", "series", "tv", "list", "channels", "matches", "countries", "data"]) {
     const found = pickList(d[k], depth + 1);
     if (found.length) return found;
   }

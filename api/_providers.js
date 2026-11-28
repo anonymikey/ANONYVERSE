@@ -15,6 +15,7 @@ export const OPS = {
   "tv-ke": O("livetv", "ch1"), "tv-country": O("livetv", "ch2", "country"), countries: O("livetv", "chips"),
   "tv1-stream": O("livetv", "raw", "id"), "tv2-stream": O("livetv", "raw", "id, country"),
   "sports-live": O("sports", "sport"), "sports-today": O("sports", "sport"), "sports-replays": O("sports", "sport"),
+  "trailer-search": O("movies", "raw", "q"),
 };
 
 export const FRAMEX = {
@@ -33,6 +34,24 @@ export const FRAMEX = {
   },
 };
 
+export const DAVETECH = {
+  id: "davetech", name: "Dave Tech Apis", builtin: true, enabled: true, base: "https://obitotechapis.devs.surf", check: "status", health: "/ping",
+  auth: { type: "none" },
+  ops: { "trailer-search": "/api/search?q={q}%20trailer&type=video&limit=1" },
+};
+
+export const XCASPER = {
+  id: "xcasper", name: "XCasper", builtin: true, enabled: true, base: "https://movieapi.xcasper.space", check: "success", health: "/api/trending?page=0&perPage=1",
+  auth: { type: "none" },
+  ops: {
+    trending: "/api/trending?page={page}&perPage=40", "popular-movies": "/api/hot",
+    "popular-series": "/api/trending?page={page}&perPage=40", search: "/api/search?keyword={q}&page={page}&perPage=40&subjectType=0",
+    detail: "/api/detail?subjectId={id}",
+  },
+};
+
+const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER };
+
 /* ---- URL templates: {var} placeholders; a query pair is dropped when its variable is empty ---- */
 export function fill(tpl, vars) {
   const [path, qs = ""] = tpl.split("?");
@@ -49,7 +68,7 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   const rel = fill(tpl, vars || {});
   if (!rel) throw new HttpError(400, `${p.id}: missing a parameter for ${op}`);
   const url = new URL(p.base.replace(/\/$/, "") + (rel.startsWith("/") ? "" : "/") + rel);
-  const headers = { Accept: "application/json" }, a = p.auth || {};
+  const headers = { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; ANONYVERSE/1.0)" }, a = p.auth || {};
   const key = (process.env[a.env] || "").trim().replace(/^["']|["']$/g, "");
   if (a.type && a.type !== "none" && a.env) {
     if (!key) throw new HttpError(500, `${p.id}: environment variable ${a.env} is not set`);
@@ -59,7 +78,9 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), cache: "no-store", redirect: "follow" });
   if (!res.ok) { const d = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160); throw new HttpError(res.status, `${p.id} ${res.status}${d ? ": " + d : ""}`); }
   if (raw) return { status: res.status };
-  try { return await res.json(); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
+  let data; try { data = await res.json(); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
+  if (p.check && data?.[p.check] !== true) throw new HttpError(502, `${p.id}: provider returned an unsuccessful response`);
+  return data;
 }
 export const safeUrl = (p, op, vars) => { const rel = fill(p.ops?.[op] || "", vars || {}); return rel ? p.base.replace(/\/$/, "") + rel : ""; };
 
@@ -79,8 +100,12 @@ let cache = null;
 export async function loadConfig(force) {
   if (!force && cache && Date.now() - cache.t < 15000) return cache.v;
   let st = {}; try { const [raw] = await kv([["GET", "anv:cfg"]]); if (raw) st = JSON.parse(raw); } catch {}
-  const providers = { framex: { ...FRAMEX, enabled: st.providers?.framex?.enabled !== false, ops: { ...FRAMEX.ops, ...(st.providers?.framex?.ops || {}) } } };
-  for (const [id, p] of Object.entries(st.providers || {})) if (id !== "framex") providers[id] = { ...p, id };
+  const providers = {};
+  for (const [id, preset] of Object.entries(BUILTINS)) {
+    const saved = st.providers?.[id] || {};
+    providers[id] = { ...preset, ...saved, id, enabled: saved.enabled !== false, ops: { ...preset.ops, ...(saved.ops || {}) } };
+  }
+  for (const [id, p] of Object.entries(st.providers || {})) if (!BUILTINS[id]) providers[id] = { ...p, id };
   const domains = {};
   for (const d of DOMAINS) {
     const s = st.domains?.[d] || {};
