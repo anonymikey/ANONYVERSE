@@ -14,9 +14,10 @@ globalThis.fetch = async (u) => {
 const { kv } = await import("../api/_store.js");
 await kv([["SET", "anv:cfg", JSON.stringify({
   providers: { framex: { enabled: true, ops: {} }, backup: { id: "backup", name: "Backup", base: "https://backup.example.com", enabled: true, auth: { type: "header", name: "X-Key", env: "MYKEY" }, ops: { "sports-live": "/live", trending: "/trend?page={page}" } } },
-  domains: { sports: { mode: "auto", order: ["framex", "backup"] }, movies: { mode: "auto", order: ["framex", "backup"] }, anime: {}, livetv: {} },
-})]]);
+  domains: { sports: { mode: "auto", order: ["framex", "backup"] }, movies: { mode: "auto", order: ["framex", "backup"] }, anime: {}, livetv: {},
+}})]]);
 const { GET: browse } = await import("../api/browse.js");
+const { normSport } = await import("../api/_lib.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
 
@@ -29,6 +30,19 @@ test("a 403 from the first provider fails over", async () => {
   assert.equal(r.provider, "backup"); assert.equal(r.items[0].title, "Backup Movie");
 });
 test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
+test("sports normalizer preserves match metadata from common provider fields", () => {
+  const it = normSport({
+    id: "m2", homeTeamName: "Gor Mahia", awayTeamName: "AFC Leopards", leagueName: "FKF Premier League",
+    matchState: "scheduled", homeScore: 1, awayScore: 0, kickoff: "2026-11-29T15:00:00Z",
+    streamUrl: "https://media.example/match.m3u8",
+  });
+  assert.equal(it.title, "Gor Mahia vs AFC Leopards");
+  assert.equal(it.sub, "FKF Premier League");
+  assert.equal(it.status, "scheduled");
+  assert.deepEqual(it.score, { home: 1, away: 0 });
+  assert.equal(it.startTime, "2026-11-29T15:00:00Z");
+  assert.equal(it.media, "https://media.example/match.m3u8");
+});
 test("admin needs a token and a CSRF header", async () => {
   assert.equal((await admin.GET(new Request("https://x/api/admin?a=state"))).status, 401);
   assert.equal((await admin.POST(new Request("https://x/api/admin?a=login", { method: "POST", body: JSON.stringify({ token: "bad" }) }))).status, 401);

@@ -51,14 +51,23 @@ export function normChannel(x, k, country) {
   };
 }
 export function normSport(x) {
-  const home = nameOf(x.homeTeam ?? x.home ?? x.teamA), away = nameOf(x.awayTeam ?? x.away ?? x.teamB);
-  const status = String(findKey(x, ["status", "matchStatus", "state"]) ?? "");
+  const home = nameOf(x.homeTeam ?? x.home ?? x.teamA ?? x.homeSide) || String(findKey(x, ["homeTeamName", "homeName", "teamAName"]) ?? "");
+  const away = nameOf(x.awayTeam ?? x.away ?? x.teamB ?? x.awaySide) || String(findKey(x, ["awayTeamName", "awayName", "teamBName"]) ?? "");
+  const league = nameOf(x.league ?? x.competition ?? x.tournament) || String(findKey(x, ["leagueName", "competitionName", "tournamentName"]) ?? "");
+  const status = String(findKey(x, ["status", "matchStatus", "state", "matchState"]) ?? "");
+  const score = x.score ?? x.result ?? {};
+  const homeScore = score?.home ?? score?.homeScore ?? x.homeScore ?? x.homeGoals;
+  const awayScore = score?.away ?? score?.awayScore ?? x.awayScore ?? x.awayGoals;
+  const startTime = findKey(x, ["startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? "";
+  const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
+  const media = typeof x.media === "string" ? x.media : findUrl(x, /proxy|m3u8|hls|stream|media|play/i) || "";
   return {
     k: "sport", id: String(x.matchId ?? x.id ?? ""),
     title: home && away ? `${home} vs ${away}` : x.title ?? x.name ?? "Match",
-    sub: nameOf(x.league ?? x.competition ?? x.tournament), status,
+    sub: league, status, startTime: String(startTime || ""), endTime: String(endTime || ""),
+    score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
     poster: img(x.poster ?? x.cover ?? x.logo ?? x.leagueLogo ?? findKey(x, ["homeLogo", "logo"])),
-    media: findUrl(x, /proxy|m3u8|hls|stream|media|play/i) || "", type: "sport",
+    media, type: "sport",
   };
 }
 
