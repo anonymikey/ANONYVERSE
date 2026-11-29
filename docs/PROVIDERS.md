@@ -25,7 +25,7 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
 - Live verification: search and detail were verified with `Avatar`; the platform router returned XCasper items, including title, year, rating, poster, and cast data.
 - Music verification: `/api/music/search` and `/api/music/detail` returned Music metadata and artwork for `Tems`.
 - Playback status: **guarded and disabled**. XCasper `/api/play` and `/api/bff/stream` currently return HTTP 502 with `fetch failed` for the tested movie. The stream operation is intentionally not mapped, so a failed XCasper upstream cannot add latency to FRAMEX playback failover. Re-enable only after the provider returns a playable URL or a verified range-capable stream.
-- XCasper `/api/music/play` and `/api/music/stream` also returned HTTP 502 for the tested item, so direct Music streaming is not mapped.
+- XCasper `/api/music/play`, `/api/music/stream`, and the supplied `/api/music/download?subjectId=...&subjectType=6` route also returned HTTP 502 for the tested item, so direct Music streaming/download is not mapped.
 
 ## Dave Tech Apis
 
@@ -39,7 +39,8 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
   - `/ping` returned `status: true`.
   - `/youtube/music/search?q=Tems&type=songs&limit=1` returned a song result.
   - `/api/search?q=Avatar%20trailer&type=video&limit=1` returned the official YouTube video ID `5PSNL1qE6VY`.
-- Music cards use the returned YouTube video ID in a verified YouTube embed. This avoids presenting an unverified direct audio URL as playable media.
+- Music cards use the returned YouTube video ID in a verified YouTube embed. The frontend gives Music its own search, My Music library, queue, repeat, autoplay, artist suggestions, and now-playing controls instead of mixing tracks into the movie/show watch list. This avoids presenting an unverified direct audio URL as playable media.
+- Format choices are shown for future provider support, but downloads are only enabled for a verified direct original media URL. The app does not convert or rename YouTube embeds into MP3, MP4, M4A, or WEBM files.
 - Deliberately excluded: downloader/converter routes, scraped Spotify tokens, NSFW, stalker, proxy, and social-download categories.
 
 ## Routing defaults

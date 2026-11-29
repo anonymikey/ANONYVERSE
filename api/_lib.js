@@ -47,9 +47,10 @@ export function normTitle(x, k = "title") {
 export function normAudio(x, provider = "") {
   const id = String(x.video_id ?? x.videoId ?? x.subjectId ?? x.id ?? "");
   const poster = img(x.thumbnail ?? x.cover ?? x.image ?? x.poster);
+  const source = x.audioUrl ?? x.streamUrl ?? x.downloadUrl ?? (typeof x.url === "string" && !/youtube\.com|youtu\.be/i.test(x.url) ? x.url : "");
   return {
     k: "audio", id, title: x.title ?? x.name ?? "Untitled track", year: String(x.releaseDate ?? x.year ?? "").slice(0, 4),
-    poster, type: "audio", artist: nameOf(x.artist) || String(x.channel ?? ""),
+    poster, type: "audio", artist: nameOf(x.artist) || String(x.channel ?? ""), source,
     media: x.media || (x.video_id ? `https://www.youtube.com/embed/${encodeURIComponent(x.video_id)}?autoplay=1&rel=0` : ""), p: provider,
   };
 }

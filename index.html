@@ -28,7 +28,7 @@
   <img class="mlogo" src="/assets/logo.png" alt="ANONYVERSE" width="36" height="36">
   <h1 id="title">Home</h1>
   <div class="search" role="search"><span id="searchIco"></span>
-    <input id="q" type="search" placeholder="Search movies, shows, anime ( / )" aria-label="Search" aria-controls="sg" aria-autocomplete="list" autocomplete="off" enterkeyhint="search">
+  <input id="q" type="search" placeholder="Search movies, shows, anime, music ( / )" aria-label="Search" aria-controls="sg" aria-autocomplete="list" autocomplete="off" enterkeyhint="search">
     <button id="qx" aria-label="Clear search" hidden></button>
     <div class="sg" id="sg" role="listbox" hidden></div></div>
 </header>
@@ -49,6 +49,14 @@
     <div><h3 id="pTitle"></h3><small id="pMeta"></small></div>
     <div class="ctl">
       <select id="res" aria-label="Quality"><option value="1080">1080p</option><option value="720" selected>720p</option><option value="480">480p</option><option value="360">360p</option></select>
+      <div class="music-ctl" id="musicCtl" hidden>
+        <button class="x" id="musicSave" type="button">Save track</button>
+        <button class="x" id="musicQueue" type="button">Add to queue</button>
+        <select class="x" id="musicRepeat" aria-label="Repeat"><option value="off">Repeat off</option><option value="one">Repeat one</option><option value="all">Repeat queue</option></select>
+        <label class="x music-auto"><input id="musicAuto" type="checkbox"> Autoplay suggestions</label>
+        <select class="x" id="musicFormat" aria-label="Download format"><option value="original">Original file</option><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="mp4">MP4</option><option value="webm">WEBM</option></select>
+        <button class="x" id="musicDownload" type="button">Download</button>
+      </div>
       <button class="x" id="next" hidden>Next episode</button>
       <button class="x" id="dl" hidden>Download</button>
       <button class="x" id="pip">PiP</button>

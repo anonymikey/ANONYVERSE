@@ -1,6 +1,7 @@
 (() => {
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mediaType = (u) => /\.m3u8(?:\?|#|$)/i.test(u) ? "hls" : "file";
 const cssUrl = (u) => `url("${encodeURI(u).replace(/["\\()']/g, (c) => "%" + c.charCodeAt(0).toString(16))}")`;
 const api = async (path, params = {}) => {
   const r = await fetch(path + "?" + new URLSearchParams(params));
@@ -22,7 +23,7 @@ const P = {
   anime: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
   live: '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>',
   sports: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
-  list: '<path d="M6 3h12v18l-6-4-6 4z"/>', docs: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',
+  list: '<path d="M6 3h12v18l-6-4-6 4z"/>', music: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 2zm16 0a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 2zM12 20h3"/>', docs: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   check: '<path d="M5 12l5 5 9-10"/>', play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -34,7 +35,7 @@ const ico = (n, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" 
 const TG = (s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>`;
 
 /* ---------- Shell ---------- */
-const NAV = [["home", "Home", "home"], ["movies", "Movies", "film"], ["series", "Shows", "series"], ["anime", "Anime", "anime"], ["live", "Live TV", "live"], ["sports", "Live Sports", "sports"], ["music", "Music", "play"], ["list", "My List", "list"]];
+const NAV = [["home", "Home", "home"], ["movies", "Movies", "film"], ["series", "Shows", "series"], ["anime", "Anime", "anime"], ["live", "Live TV", "live"], ["sports", "Live Sports", "sports"], ["music", "Music", "music"], ["list", "My List", "list"]];
 $("#nav").innerHTML = NAV.map(([id, l, i]) => `<a href="#${id}" data-r="${id}">${ico(i)}<span class="lbl">${l}</span></a>`).join("");
 $("#sfoot").innerHTML = [
   ["/docs", "Documentation", ico("docs")], ["https://t.me/ANONYMIKEY", "Developer on Telegram", TG()],
@@ -64,6 +65,23 @@ const wlBtn = (it, after) => {
   b.onclick = (e) => { e.stopPropagation(); toast(WL.toggle(it) ? "Added to My List" : "Removed from My List"); paint(); after?.(); };
   paint(); return b;
 };
+const ML = {
+  all() { return lsGet("anv:music", []); },
+  has(it) { return this.all().some((x) => x.k === "audio" && x.id === it.id); },
+  toggle(it) { const a = this.all(), i = a.findIndex((x) => x.id === it.id); if (i >= 0) a.splice(i, 1); else a.unshift({ ...it }); lsSet("anv:music", a.slice(0, 200)); return i < 0; },
+};
+const MQ = {
+  all() { return lsGet("anv:music-queue", []); },
+  set(a) { lsSet("anv:music-queue", a.slice(0, 80)); },
+  add(it) { const a = this.all().filter((x) => x.id !== it.id); a.push({ ...it }); this.set(a); return a.length; },
+  remove(id) { this.set(this.all().filter((x) => x.id !== id)); },
+};
+const musicSaveBtn = (it, after) => {
+  const b = document.createElement("button"); b.className = "wl music-save";
+  const paint = () => { const on = ML.has(it); b.classList.toggle("on", on); b.innerHTML = ico(on ? "check" : "plus", 18); b.setAttribute("aria-label", (on ? "Remove from" : "Save to") + " My Music: " + it.title); b.title = on ? "Saved to My Music" : "Save to My Music"; };
+  b.onclick = (e) => { e.stopPropagation(); toast(ML.toggle(it) ? "Saved to My Music" : "Removed from My Music"); paint(); after?.(); }; paint(); return b;
+};
+const queueBtn = (it) => { const b = document.createElement("button"); b.className = "wl music-queue"; b.innerHTML = ico("plus", 16); b.title = "Add to queue"; b.setAttribute("aria-label", "Add " + it.title + " to queue"); b.onclick = (e) => { e.stopPropagation(); toast(`Added to queue · ${MQ.add(it)} track${MQ.all().length === 1 ? "" : "s"}`); }; return b; };
 
 /* ---------- Continue watching, search history, recently viewed ---------- */
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -99,13 +117,14 @@ const art = (it, cls = "art") => {
   const i = new Image(); i.className = cls; i.loading = "lazy"; i.alt = ""; i.referrerPolicy = "no-referrer"; i.src = it.poster; i.onerror = () => i.replaceWith(ph()); return i;
 };
 const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.status].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
-const open = (it) => (isMedia(it) ? openDetail(it) : openPlayer(it));
+const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : openPlayer(it);
 function card(it, onWL) {
-  const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l"); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
+  const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
   c.append(art(it));
   const pl = document.createElement("div"); pl.className = "play"; pl.innerHTML = `<span>${ico("play", 22)}</span>`; c.append(pl);
   if (it.k === "ch1" || it.k === "ch2" || it.live || (it.k === "sport" && /live|progress|ongoing|play/i.test(it.status))) { const l = document.createElement("span"); l.className = "live"; l.textContent = "LIVE"; c.append(l); }
-  c.append(it.resume ? rmBtn(it) : wlBtn(it, () => onWL?.(c)));
+  if (it.k === "audio") c.append(musicSaveBtn(it, () => onWL?.(c)), queueBtn(it));
+  else c.append(it.resume ? rmBtn(it) : wlBtn(it, () => onWL?.(c)));
   if (it.pct) { const pb = document.createElement("div"); pb.className = "pbar"; pb.innerHTML = `<i style="width:${Math.round(it.pct)}%"></i>`; c.append(pb); }
   const cap = document.createElement("div"); cap.className = "cap"; cap.innerHTML = `<b>${esc(it.title)}</b><span>${esc(it.resume?.label || sub(it))}</span>`; c.append(cap);
   c.onclick = () => (it.resume ? openPlayer(it, it.resume) : open(it)); c.onkeydown = (e) => { if (e.key === "Enter") open(it); };
@@ -221,6 +240,26 @@ const VIEWS = {
   sports: { t: "Live Sports", tabs: [["Live now", { s: "sports-live" }], ["Today", { s: "sports-today" }], ["Replays", { s: "sports-replays" }]] },
   music: { t: "Music", tabs: [["Tems", { s: "music-search", q: "Tems" }], ["Afrobeats", { s: "music-search", q: "Afrobeats" }], ["Amapiano", { s: "music-search", q: "Amapiano" }]] },
 };
+function viewMusic(root) {
+  root.innerHTML = `<section class="music-head"><div><span class="tag">YOUR SOUND</span><h2>Music, uninterrupted.</h2><p>Search tracks, save them to My Music, build a queue, and keep listening while you move around ANONYVERSE.</p></div><form id="musicSearch" class="music-search"><input name="q" type="search" value="Tems" placeholder="Search songs or artists" aria-label="Search music"><button class="btn red" type="submit">Search</button></form></section><div class="tabs music-tabs"><button class="chip" data-mode="discover" aria-pressed="true">Discover</button><button class="chip" data-mode="saved">My Music</button><button class="chip" data-mode="queue">Queue <small id="queueCount"></small></button></div><section class="sec"><h3 id="musicTitle">Discover</h3><div class="grid" id="musicGrid"><p class="msg">Loading music…</p></div></section><section class="sec" id="musicRelated" hidden><h3 id="musicRelatedTitle">More from this artist</h3><div class="row"></div></section>`;
+  const grid = $("#musicGrid"), title = $("#musicTitle"), related = $("#musicRelated"), relatedRow = related.querySelector(".row"), form = $("#musicSearch"), count = $("#queueCount");
+  let mode = "discover", seq = 0;
+  const updateCount = () => { count.textContent = MQ.all().length ? `· ${MQ.all().length}` : ""; };
+  const paint = (items, heading) => { grid.innerHTML = ""; title.textContent = heading; if (!items.length) { grid.innerHTML = `<p class="msg">No tracks here yet. Search for an artist or song to start.</p>`; return; } items.forEach((it) => grid.append(card(it))); };
+  const load = async (query = "Tems") => {
+    const n = ++seq; grid.innerHTML = sks(12); related.hidden = true;
+    try {
+      const d = await getBrowse({ s: "music-search", q: query, page: 1 }); if (n !== seq) return; const items = d.items || [];
+      paint(items, `Results for “${query}”`);
+      const artist = items.find((x) => x.artist)?.artist;
+      if (artist && artist.toLowerCase() !== query.toLowerCase()) { const more = await getBrowse({ s: "music-search", q: artist, page: 1 }); if (n !== seq) return; const rs = (more.items || []).filter((x) => !items.some((i) => i.id === x.id)).slice(0, 12); if (rs.length) { related.hidden = false; $("#musicRelatedTitle").textContent = `More from ${artist}`; rs.forEach((it) => relatedRow.append(card(it))); } }
+    } catch (e) { if (n === seq) grid.innerHTML = `<p class="msg">Couldn’t load music (${esc(e.message)}).</p>`; }
+  };
+  const activate = (next) => { mode = next; document.querySelectorAll(".music-tabs .chip").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode)); if (mode === "saved") { related.hidden = true; paint(ML.all(), "My Music"); } else if (mode === "queue") { related.hidden = true; paint(MQ.all(), "Up next"); } else load(form.q.value.trim() || "Tems"); updateCount(); };
+  form.onsubmit = (e) => { e.preventDefault(); mode = "discover"; activate("discover"); };
+  root.querySelectorAll(".music-tabs .chip").forEach((b) => b.onclick = () => activate(b.dataset.mode));
+  updateCount(); load();
+}
 function viewGrid(name, root) {
   const c = VIEWS[name]; let tab = 0, chip = null, page = 1, busy = 0; const seen = new Set();
   root.innerHTML = `<div class="tabs" id="tb"></div>${c.chips ? `<div class="tabs chips" id="cp" aria-label="${c.chips[2]}"></div>` : ""}<section class="sec"><div class="grid" id="gd"></div><p class="msg" id="gm"></p><button class="btn ghost more" id="mr" hidden>Load more</button></section>`;
@@ -274,7 +313,7 @@ function render() {
   document.querySelectorAll("#nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
   $("#title").textContent = r === "search" ? "Search" : (NAV.find((n) => n[0] === r) || ["", "Home"])[1];
   if (r !== "search" && q.value) { q.value = ""; $("#qx").hidden = true; }
-  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
+  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (r === "music") viewMusic(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
   document.startViewTransition ? document.startViewTransition(run) : run();
 }
 addEventListener("hashchange", render);
@@ -371,8 +410,10 @@ function renderDetail(it, d) {
 }
 
 /* ---------- Player ---------- */
-const pl = $("#player"), vid = $("#vid"), frm = $("#frm"), st = $("#status"), ld = $("#ld"), pb = $("#playBtn");
+const pl = $("#player"), vid = $("#vid"), frm = $("#frm"), st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload");
 let stallT, stalls = 0, lastS, nextT, cur = null, timer = null, hls = null, recovering = false, fails = 0, lastSave = 0;
+let musicRepeatMode = localStorage.getItem("anv:music-repeat") || "off";
+let musicAutoPlay = localStorage.getItem("anv:music-autoplay") === "1";
 const pkey = () => `anv:p:${cur.k}:${cur.id}:${cur.se || 0}-${cur.ep || 0}`;
 const store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const resumable = () => cur && (cur.k === "title" || cur.k === "anime");
@@ -396,12 +437,14 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
 function openPlayer(it, o = {}) {
   cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
-  $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max);
-  showD(pl); refresh(resumable() ? store.get(pkey()) : 0);
+  $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio";
+  if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "YouTube Music fallback · playback continues while you browse"; }
+  pl.classList.toggle("music-mode", it.k === "audio"); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
 }
 async function fetchPlay() {
   if (cur.k === "sport") { if (!cur.media) throw new Error("No live stream is available for this match yet"); return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" }; }
-  if (cur.k === "audio" && cur.media) return { url: cur.media, type: "embed" };
+  if (cur.k === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
+  if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
   const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "title") p.resolution = $("#res").value;
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
   return api("/api/play", p);
@@ -436,6 +479,12 @@ vid.addEventListener("waiting", () => ld.classList.remove("off"));
 vid.addEventListener("canplay", () => ld.classList.add("off"));
 vid.addEventListener("timeupdate", () => { if (!resumable() || Date.now() - lastSave < 5000) return; lastSave = Date.now(); saveProg(); });
 vid.addEventListener("ended", () => {
+  if (cur?.k === "audio") {
+    if (musicRepeatMode === "one") { vid.currentTime = 0; vid.play().catch(() => {}); return; }
+    const next = MQ.all(); if (musicRepeatMode === "all" && next.length) { const n = next.shift(); MQ.set(next); openPlayer(n); return; }
+    if (musicAutoPlay && next.length) { const n = next.shift(); MQ.set(next); openPlayer(n); return; }
+    st.textContent = "Track finished. Choose another song or add one to the queue."; return;
+  }
   if (!resumable()) return; store.del(pkey());
   const a = CW.all().filter((x) => !(x.k === cur.k && x.id === cur.id));
   if (cur.max && cur.ep < cur.max) { const ep = cur.ep + 1; a.unshift({ ...cwOf(), ep, label: epLabel(cur.k, cur.se, ep), pos: 0, dur: 0 }); st.textContent = "Next episode starting…"; clearTimeout(nextT); nextT = setTimeout(() => !$("#next").hidden && $("#next").click(), 3500); }
@@ -445,14 +494,19 @@ pb.onclick = () => { pb.hidden = true; vid.play().catch(() => refresh()); };
 $("#res").onchange = () => refresh();
 $("#next").onclick = () => { clearTimeout(nextT); if (!vid.ended) saveProg(); cur.ep++; cur.label = epLabel(cur.k, cur.se, cur.ep); $("#pMeta").textContent = [cur.label, sub(cur)].filter(Boolean).join(" · "); $("#next").hidden = !(cur.max && cur.ep < cur.max); refresh(store.get(pkey())); };
 $("#dl").onclick = async () => { try { const s = await api("/api/play", { k: cur.k, id: cur.id, resolution: $("#res").value, se: cur.se || "", ep: cur.ep || "", download: 1 }); location.href = s.url; } catch (e) { st.textContent = `Download failed (${e.message}).`; } };
+musicSave.onclick = () => { if (!cur) return; toast(ML.toggle(cur) ? "Saved to My Music" : "Removed from My Music"); musicSave.textContent = ML.has(cur) ? "Saved" : "Save track"; };
+musicQueue.onclick = () => { if (!cur) return; toast(`Added to queue · ${MQ.add(cur)} track${MQ.all().length === 1 ? "" : "s"}`); };
+musicRepeat.onchange = () => { musicRepeatMode = musicRepeat.value; localStorage.setItem("anv:music-repeat", musicRepeatMode); toast(musicRepeatMode === "off" ? "Repeat off" : musicRepeatMode === "one" ? "Repeating this track" : "Repeating the queue"); if (cur?.k === "audio" && cur.media) refresh(0); };
+musicAuto.onchange = () => { musicAutoPlay = musicAuto.checked; localStorage.setItem("anv:music-autoplay", musicAutoPlay ? "1" : "0"); };
+musicDownload.onclick = () => { if (!cur?.source || /youtube\.com|youtu\.be/i.test(cur.source)) { toast("Downloads are available only for verified direct provider files"); st.textContent = "This result uses a YouTube embed. ANONYVERSE does not convert or download YouTube media."; return; } if (musicFormat.value !== "original") { toast(`${musicFormat.value.toUpperCase()} conversion is not available for this source`); st.textContent = "Choose Original file, or use a provider that supplies a verified format-specific URL."; return; } const a = document.createElement("a"); a.href = cur.source; a.download = `${cur.title || "track"}`; a.target = "_blank"; a.rel = "noopener"; a.click(); };
 $("#pip").onclick = () => document.pictureInPictureEnabled && !vid.hidden && vid.requestPictureInPicture().catch(() => {});
 const closePlayer = () => pl.close();
 $("#pclose").onclick = closePlayer; pl.addEventListener("click", (e) => { if (e.target === pl) closePlayer(); });
-pl.addEventListener("close", () => { clearTimeout(nextT); clearTimeout(stallT); if (cur && vid.currentTime > 5) saveProg(); cur = null; clean(); vid.pause(); vid.removeAttribute("src"); vid.load(); frm.removeAttribute("src"); frm.hidden = true; vid.hidden = false; });
+pl.addEventListener("close", () => { clearTimeout(nextT); clearTimeout(stallT); if (cur && vid.currentTime > 5) saveProg(); cur = null; pl.classList.remove("music-mode"); musicCtl.hidden = true; clean(); vid.pause(); vid.removeAttribute("src"); vid.load(); frm.removeAttribute("src"); frm.hidden = true; vid.hidden = false; });
 
 /* ---------- Extras: back button, footer, offline, install ---------- */
 let skipBack = 0, ignorePop = 0; // the phone Back button closes the player/details first
-function showD(d) { if (!d.open) { d.showModal(); history.pushState({ d: 1 }, ""); } }
+function showD(d, modal = true) { if (!d.open) { modal ? d.showModal() : d.show(); history.pushState({ d: 1 }, ""); } }
 [dlg, pl].forEach((d) => d.addEventListener("close", () => { if (skipBack > 0) { skipBack--; return; } ignorePop++; history.back(); }));
 addEventListener("popstate", () => { if (ignorePop > 0) { ignorePop--; return; } if (pl.open) { skipBack++; pl.close(); } else if (dlg.open) { skipBack++; dlg.close(); } });
 $("#pxx").innerHTML = ico("x", 20); $("#pxx").onclick = closePlayer;

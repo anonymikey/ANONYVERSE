@@ -58,6 +58,7 @@ test("music browse normalizes Dave Tech YouTube results as playable audio cards"
   const r = await (await browse(new Request("https://anonymiketech.com/api/browse?s=music-search&q=Tems&page=1"))).json();
   assert.equal(r.items[0].k, "audio"); assert.equal(r.items[0].media, "https://www.youtube.com/embed/song1?autoplay=1&rel=0");
   assert.equal(normAudio({ video_id: "song1", title: "Song One" }).id, "song1");
+  assert.equal(normAudio({ id: "song2", title: "Song Two", url: "https://media.example/song.mp3" }).source, "https://media.example/song.mp3");
   globalThis.fetch = original;
 });
 test("trailer endpoint returns a Dave Tech YouTube embed", async () => {

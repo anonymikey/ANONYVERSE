@@ -14,6 +14,7 @@ Validated 2026-11-29 with `User-Agent: Mozilla/5.0 (compatible; ANONYVERSE/1.0)`
 - `https://movieapi.xcasper.space/api/music/search?keyword=Tems&page=1&perPage=3&subjectType=6` returned HTTP 200 with Music-only items such as `Tems - Me & U (Official Video)` and cover artwork.
 - `https://movieapi.xcasper.space/api/music/detail?subjectId=4407842909526050176&subjectType=6` returned HTTP 200 with Music metadata.
 - XCasper `/api/music/play` and `/api/music/stream` returned HTTP 502 for the tested subject, so direct XCasper Music streaming is not mapped.
+- XCasper `/api/music/download?subjectId=4407842909526050176&subjectType=6` also returned HTTP 502 (`fetch failed`). Requests using `id` or `musicId` were rejected because the route requires `subjectId`.
 - Dave Tech Music search returned YouTube video IDs and thumbnails: `https://obitotechapis.devs.surf/youtube/music/search?q=Tems&type=songs&limit=3`. These results can be presented through YouTube embeds rather than pretending they are direct MP3 streams.
 
 ## Working trailer discovery

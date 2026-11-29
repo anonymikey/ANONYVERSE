@@ -79,6 +79,7 @@ main{padding-bottom:5rem}
 .play span{width:52px;height:52px;border-radius:50%;background:var(--red);display:grid;place-items:center}
 .wl{position:absolute;top:.5rem;right:.5rem;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:#000b;color:#fff;display:grid;place-items:center;transition:.15s}
 .wl:hover{background:var(--red)}.wl.on{background:#fff;color:var(--red)}
+.card.audio .art{aspect-ratio:1/1;object-fit:cover}.card.audio .play{aspect-ratio:1/1}.card.audio .music-queue{right:3.1rem}.card.audio .music-save{right:.5rem}
 .live{position:absolute;top:.5rem;left:.5rem;z-index:2;font-size:.7rem;font-weight:800;letter-spacing:.08em;padding:.15rem .5rem;border-radius:5px;background:var(--red);animation:fade 1.4s infinite}
 .sk{flex:none;width:168px;aspect-ratio:2/3.35;border-radius:12px;background:linear-gradient(100deg,var(--panel) 30%,#24242c 50%,var(--panel) 70%);background-size:300% 100%;animation:sh 1.3s infinite}
 .grid .sk{width:auto}
@@ -146,6 +147,7 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(8px)}
 @keyframes tin{from{opacity:0;translate:-50% 14px}}
 .ep .th svg{color:var(--muted)}
 .dsk{height:22px;border-radius:6px;margin:.6rem 0;background:linear-gradient(100deg,#ffffff10 30%,#ffffff22 50%,#ffffff10 70%);background-size:300% 100%;animation:sh 1.3s infinite}
+.music-head{margin:0 clamp(1rem,3vw,2.5rem);padding:clamp(1.4rem,4vw,3rem);border:1px solid #5c2930;border-radius:22px;background:radial-gradient(circle at 85% 20%,#6b1c2b 0,#24131a 34%,#141419 72%);display:flex;align-items:end;justify-content:space-between;gap:2rem;overflow:hidden}.music-head h2{font-size:clamp(2rem,5vw,4rem);line-height:1;margin:.5rem 0 .7rem}.music-head p{max-width:54ch;color:#d2bfc4;margin:0}.music-search{display:flex;gap:.5rem;min-width:min(100%,390px)}.music-search input{min-width:0;flex:1;border:1px solid #70404a;background:#0d0d10aa;border-radius:9px;padding:.7rem 1rem}.music-tabs{margin-top:1.2rem}.music-ctl{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}.music-ctl .x{font-size:.78rem}.music-auto{display:inline-flex;align-items:center;gap:.35rem}.music-auto input{accent-color:var(--red)}
 
 /* ===== v3: hero carousel, suggestions, continue watching, responsive ===== */
 .hero{display:block;padding:0;min-height:clamp(340px,56vh,500px);touch-action:pan-y}
@@ -218,6 +220,12 @@ main{min-height:60vh}
  .eps{max-height:none}.ep .th{width:100px}.ep .n{width:1.4rem;font-size:1.05rem}
  .sg{position:fixed;left:.8rem;right:.8rem;top:calc(60px + env(safe-area-inset-top,0px));max-height:55dvh}
  .foot{margin:2rem .9rem 1rem}
+ .music-head{margin:0 .8rem;display:block}.music-search{margin-top:1.2rem;min-width:0}.music-head h2{font-size:2.4rem}.music-ctl{width:100%}.music-ctl .x{flex:1;min-height:42px}
  .toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:380px){.row .card.p{width:112px}.hero{min-height:320px}.nav .lbl{font-size:.55rem}}
+#player.music-mode{position:fixed;inset:auto 1rem 1rem auto;width:min(480px,calc(100vw - 2rem));max-height:calc(100vh - 2rem);margin:0;border-radius:16px;z-index:60;box-shadow:0 18px 70px #000e}
+#player.music-mode .stage{aspect-ratio:16/9}
+#player.music-mode .pinfo{display:block;padding:.75rem 1rem 1rem}
+#player.music-mode .ctl{margin-top:.6rem}
+@media (max-width:720px){#player.music-mode{inset:auto .6rem calc(.6rem + env(safe-area-inset-bottom,0px)) .6rem;width:auto;max-width:none;max-height:calc(100dvh - 5rem);border-radius:14px}#player.music-mode .stage{aspect-ratio:16/9}#player.music-mode .pinfo{padding-bottom:.75rem}}
