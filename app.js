@@ -422,24 +422,25 @@ function sportInfo(value) {
   return pairs.length ? `<div class="sport-info-grid">${pairs.map(([k, v]) => `<div><small>${esc(sportLabel(k))}</small><b>${esc(sportScalar(v))}</b></div>`).join("")}</div>` : "";
 }
 function sportPayloadView(payload, kind) {
-  if (!payload) return `<p class="msg">No data was returned by the available sports provider.</p>`;
+  if (!payload) return `<p class="msg">No live data was returned for this section.</p>`;
   const root = payload.data ?? payload.result ?? payload;
   const rows = sportRecords(root);
   const table = sportTable(rows, kind);
-  return table || sportInfo(root) || `<p class="msg">This provider returned no displayable details.</p>`;
+  return table || sportInfo(root) || `<p class="msg">No displayable details are available yet.</p>`;
 }
-function sportSection(id, label, payload, kind, provider) {
+function sportSection(id, label, payload, kind) {
   if (!payload) return "";
-  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><h4>${esc(label)}</h4>${provider ? `<small>${esc(provider)}</small>` : ""}</div>${sportPayloadView(payload, kind)}</article>`;
+  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><span class="sport-panel-kicker">MATCH INTELLIGENCE</span><h4>${esc(label)}</h4></div>${sportPayloadView(payload, kind)}</article>`;
 }
 async function openSportDetail(it) {
   const tok = ++dTok, when = sportWhen(it), score = sportScore(it), league = it.sub || "Sports";
-  box.innerHTML = `<div class="sport-detail-head"><div class="sport-crest">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : ""}<b>${esc(it.homeTeam || "Home")}</b></div><div><span class="tag">${esc(it.live ? "LIVE NOW" : it.status || "MATCH")}</span><strong>${esc(score || "VS")}</strong><small>${esc(league)}${when ? " · " + esc(when) : ""}</small></div><div class="sport-crest">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : ""}<b>${esc(it.awayTeam || "Away")}</b></div></div><div class="sport-workspace"><div class="sport-meta"><span><small>League</small><b>${esc(league)}</b></span><span><small>Sport</small><b>${esc(it.sportType || "Football")}</b></span><span><small>Kickoff</small><b>${esc(when || it.timeDesc || "Time unavailable")}</b></span><span><small>Provider</small><b>${esc(it.p || "Auto")}</b></span></div><div class="actions" id="sportActions"></div><nav class="sport-detail-nav" aria-label="Match details sections"><button data-to="sportOverview">Overview</button><button data-to="sportStats">Stats</button><button data-to="sportEvents">Events</button><button data-to="sportLineup">Lineup</button><button data-to="sportTable">Table</button><button data-to="sportMore">More</button></nav><div class="sport-panels" id="sportPanels"><p class="msg">Loading match intelligence…</p></div></div>`;
+  const stage = it.round || it.timeDesc || (it.live ? "In progress" : "Match centre");
+  box.innerHTML = `<div class="sport-detail-head ${it.live ? "is-live" : ""}"><div class="sport-hero-glow"></div><div class="sport-crest home"><span class="sport-team-orbit">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : `<b>${esc((it.homeTeam || "H")[0])}</b>`}</span><b>${esc(it.homeTeam || "Home")}</b></div><div class="sport-scoreboard"><span class="tag ${it.live ? "live-tag" : ""}">${it.live ? `<i></i>` : ""}${esc(it.live ? "LIVE NOW" : it.status || "MATCH")}</span><strong>${esc(score || "VS")}</strong><small>${esc(league)}${when ? " · " + esc(when) : ""}</small><span class="sport-hero-line"><i></i><b>${esc(stage)}</b><i></i></span></div><div class="sport-crest away"><span class="sport-team-orbit">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : `<b>${esc((it.awayTeam || "A")[0])}</b>`}</span><b>${esc(it.awayTeam || "Away")}</b></div></div><div class="sport-workspace"><div class="sport-meta"><span><small>League</small><b>${esc(league)}</b></span><span><small>Sport</small><b>${esc(it.sportType || "Football")}</b></span><span><small>Kickoff</small><b>${esc(when || it.timeDesc || "Time unavailable")}</b></span><span><small>Stage</small><b>${esc(stage)}</b></span></div><div class="actions" id="sportActions"></div><nav class="sport-detail-nav" aria-label="Match details sections"><button class="is-active" data-to="sportOverview">Overview</button><button data-to="sportStats">Stats</button><button data-to="sportEvents">Events</button><button data-to="sportLineup">Lineup</button><button data-to="sportTable">Table</button><button data-to="sportMore">More</button></nav><div class="sport-panels" id="sportPanels"><div class="sport-loading"><i></i><i></i><i></i><span>Loading match intelligence…</span></div></div></div>`;
   showD(dlg); const A = $("#sportActions"), B = $("#sportPanels");
   const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (it.live ? " Watch live" : " Open stream"); play.disabled = !it.id || (!it.media && !it.live); play.onclick = () => { dlg.close(); openPlayer(it); };
   const share = document.createElement("button"); share.className = "btn ghost"; share.innerHTML = ico("share", 18) + " Share"; share.onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast("Match link copied"); } catch { toast("Copy is unavailable"); } };
   A.append(play, share);
-  box.querySelectorAll(".sport-detail-nav button").forEach((b) => b.onclick = () => document.getElementById(b.dataset.to)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  box.querySelectorAll(".sport-detail-nav button").forEach((b) => b.onclick = () => { box.querySelectorAll(".sport-detail-nav button").forEach((x) => x.classList.toggle("is-active", x === b)); document.getElementById(b.dataset.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); });
   const jobs = [
     ["sportOverview", "Match overview", "sports-match-detail", "overview", it.id],
     ["sportStats", "Statistics", "sports-match-stats", "stats", it.id],
@@ -454,8 +455,8 @@ async function openSportDetail(it) {
   ].filter(([, , op, , id]) => id || op === "sports-news");
   const results = await Promise.allSettled(jobs.map(([, , op, , id]) => api("/api/sports-detail", { op, id, p: it.p || "", sportType: it.sportType || "football", date: sportDate(it), page: 1 })));
   if (tok !== dTok || !dlg.open) return; B.innerHTML = "";
-  results.forEach((r, i) => { if (r.status === "fulfilled" && r.value?.data) { const [id, label, , kind] = jobs[i]; B.insertAdjacentHTML("beforeend", sportSection(id, label, r.value.data, kind, r.value.provider)); } });
-  if (!B.children.length) B.innerHTML = `<p class="msg">Detailed sports data is not available from the current providers.</p>`;
+  results.forEach((r, i) => { if (r.status === "fulfilled" && r.value?.data) { const [id, label, , kind] = jobs[i]; B.insertAdjacentHTML("beforeend", sportSection(id, label, r.value.data, kind)); } });
+  if (!B.children.length) B.innerHTML = `<p class="msg">Detailed sports data is not available right now.</p>`;
 }
 function renderDetail(it, d) {
   const seasons = d.seasons || [], series = seasons.length > 0 || isSeriesT(it) || it.k === "anime";
