@@ -1,6 +1,8 @@
 [hidden]{display:none!important}
 :root{--bg:#0d0d10;--panel:#17171d;--line:#272730;--ink:#f4f4f6;--muted:#9c9ca8;--red:#e50914;--red2:#ff3b47;--nav:72px;color-scheme:dark}
 *{box-sizing:border-box}
+img,video,iframe{max-width:100%}
+button,input,select,textarea{min-width:0}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;padding-left:var(--nav);overflow-x:hidden}
 button,input,select{font:inherit;color:inherit}
@@ -62,6 +64,7 @@ main{padding-bottom:5rem}
 .rowwrap:hover .arr{opacity:1}.arr.l{left:-14px}.arr.r{right:-14px}
 .grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 .grid.land{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.grid>*{min-width:0}
 .card{position:relative;flex:none;scroll-snap-align:start;border-radius:12px;background:var(--panel);overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s;animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 35%}
 .row .card.p{width:168px}.row .card.l{width:250px}
 .card:hover{transform:scale(1.05);z-index:3;box-shadow:0 14px 36px #000c}
@@ -129,6 +132,7 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(8px)}
 .pinfo h3{margin:0}.pinfo small{color:var(--muted)}
 .ctl{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .ctl select,.x{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:.4rem .9rem}
+.ctl>*{min-width:0}
 .empty{text-align:center;color:var(--muted);padding:4rem 1rem}
 .empty svg{margin:0 auto 1rem;color:var(--red)}
 @media (max-width:720px){
@@ -239,3 +243,23 @@ main{min-height:60vh}
 #player.music-mode.compact .ctl{display:none}
 #musicProgress{width:100%;height:.35rem;accent-color:var(--red)}
 @media (max-width:720px){#player.music-mode{inset:auto .6rem calc(.6rem + env(safe-area-inset-bottom,0px)) .6rem;width:auto;max-width:none;max-height:calc(100dvh - 5rem);border-radius:14px}#player.music-mode .stage{aspect-ratio:16/9}#player.music-mode .pinfo{padding-bottom:.75rem}}
+@media (max-width:520px){
+ .top{align-items:center}
+ .search input{padding-left:2.35rem;padding-right:2rem}
+ .actions{gap:.5rem}.actions .btn{flex:1 1 auto;justify-content:center;min-width:0}
+ .hero{min-height:340px}.slide{padding-left:1rem;padding-right:1rem}
+ .grid,.grid.land{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+ .row .card.p{width:118px}.row .card.l{width:180px}
+ .dhero{gap:1rem}.dbody{padding-left:1rem;padding-right:1rem}
+ .ep{gap:.55rem}.ep .th{width:82px}.ep .n{width:1.2rem}
+ .pinfo>div:first-child{width:100%}
+ .music-ctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .music-ctl .music-auto,.music-ctl #musicProgress{grid-column:1/-1}
+ .music-ctl .x{width:100%;min-width:0}
+}
+@media (max-width:360px){
+ .top{padding-left:.65rem;padding-right:.65rem}.nav a{min-width:44px}.nav .lbl{font-size:.53rem}
+ .hero{margin-left:.55rem;margin-right:.55rem}.sec,.tabs{padding-left:.65rem;padding-right:.65rem}
+ .grid,.grid.land{gap:.5rem}.card .cap{padding-left:.45rem;padding-right:.45rem}
+ .row .card.p{width:108px}.row .card.l{width:166px}
+}
