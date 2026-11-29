@@ -1,0 +1,37 @@
+# Music downloader verification
+
+Validated against the Dave Tech API documentation on 2026-11-29.
+
+Dave Tech publishes its machine-readable catalog at `https://obitotechapis.devs.surf/api-catalog.json`, OpenAPI at `https://obitotechapis.devs.surf/openapi.json`, and usage guidance at `https://obitotechapis.devs.surf/llms.txt`. The API is unauthenticated and returns JSON with a `status` field; a successful HTTP status alone is not sufficient.
+
+Relevant documented routes are:
+
+- `/downloader/ytmp3?url=...`: attempts MP3 conversion and may return a direct audio stream in another actual format such as WebM.
+- `/downloader/ytmp4?url=...`: YouTube video download as MP4.
+- `/downloader/yta?url=...`: direct downloadable YouTube audio with an actual `format` field.
+- `/downloader/ytastream?url=...`: direct YouTube audio stream with actual format.
+- `/downloader/ytplay?q=...` and `/downloader/ytplayv2?q=...`: resolve audio by title or URL and return direct audio metadata.
+- `/downloader/ytv?url=...&quality=360`: YouTube video download with quality selection.
+- `/downloader/video?q=...` or `?url=...`: MP4 by title or YouTube URL.
+- `/spotify/play?q=...` or `?url=...`: playback metadata and a playback URL.
+- `/spotify/download?q=...` or `?url=...`: download status, not a guaranteed file conversion.
+- `/downloader/spotifyv2?q=...`: Spotify search resolver.
+- `/downloader/soundcloud?q=...`: search or resolve a SoundCloud track with direct stream fields.
+
+The catalog explicitly says YouTube MP3 may return a different actual format and that Spotify download status does not guarantee a full-track file. ANONYVERSE must therefore display the provider's returned format, validate the returned media URL server-side, and report conversion/provider failure rather than assigning a misleading extension.
+
+For background playback, ANONYVERSE can keep a compact in-page player alive while the SPA route changes. Device-level playback above other apps is controlled by browser and operating-system permissions. The Web Media Session API can expose play, pause, next, previous, seek, and artwork metadata to supported browser notification/lock-screen controls, but a webpage cannot grant itself permission to play over other apps. The product should request no unnecessary permission and show the browser/OS media controls when supported.
+
+## References
+
+[1]: https://obitotechapis.devs.surf/api-catalog.json "Dave Tech machine-readable endpoint catalog"
+[2]: https://obitotechapis.devs.surf/openapi.json "Dave Tech OpenAPI specification"
+[3]: https://obitotechapis.devs.surf/llms.txt "Dave Tech API usage guide"
+
+## Live smoke result
+
+On 2026-11-29, `/downloader/ytmp3?url=https://youtu.be/UHV0ja0vhzU` returned HTTP 200 with `status: true`, title `What You Need`, `format: webm`, and a `download_url` whose media MIME is `audio/webm`. The corresponding `ytmp4`, `yta`, `ytastream`, `ytv`, and `video` calls also returned HTTP 200 and direct media URLs; the MP4 routes returned `format: mp4`.
+
+The returned Googlevideo URLs can be signed to Dave Tech's egress IP. A probe from ANONYVERSE may consequently receive HTTP 403 even when the provider response is structurally valid. The resolver accepts this specific signed-provider case after validating HTTPS and the Googlevideo hostname, reports `validation: signed-provider-url`, and rejects other failed probes or error documents. Native audio playback falls back to the YouTube embed when the browser cannot play the signed direct URL. This avoids claiming a conversion that did not occur.
+
+ANONYVERSE shows staged progress—resolving, validating, and starting the browser download. Because the final file is an upstream signed URL and is not streamed through an ANONYVERSE byte-counting proxy, the UI does not fabricate byte-level percentage progress.

@@ -21,6 +21,7 @@ const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { normSport, normAudio } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
+const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
 
@@ -88,6 +89,12 @@ test("provider envelopes are validated and browser-compatible headers are sent",
   globalThis.fetch = async () => Response.json({ status: false, error: "upstream unavailable" });
   await assert.rejects(() => callProvider({ id: "davetech", base: "https://davetech.example", check: "status", auth: { type: "none" }, ops: { ping: "/ping" } }, "ping", {}, new Request("https://anonymiketech.com/")), /unsuccessful response/);
   globalThis.fetch = original;
+});
+test("Dave Tech downloader extraction preserves the provider's actual format", () => {
+  const d = resultOf({ status: true, result: { title: "What You Need", format: "webm", download_url: "https://media.example/song.webm" } });
+  assert.equal(d.url, "https://media.example/song.webm"); assert.equal(d.format, "webm"); assert.equal(d.title, "What You Need");
+  assert.equal(resultOf({ result: { download_url: "https://media.example/song.mp4" } }).format, "mp4");
+  assert.throws(() => resultOf({ status: true, result: { title: "Missing URL", format: "mp3" } }), /no downloadable media URL/);
 });
 test("XCasper search and Dave Tech trailer operations use their mapped contracts", async () => {
   const original = globalThis.fetch; const urls = [];

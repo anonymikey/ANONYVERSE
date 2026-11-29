@@ -228,4 +228,14 @@ main{min-height:60vh}
 #player.music-mode .stage{aspect-ratio:16/9}
 #player.music-mode .pinfo{display:block;padding:.75rem 1rem 1rem}
 #player.music-mode .ctl{margin-top:.6rem}
+#player.music-mode .pinfo{position:relative}
+#player.music-mode .music-collapse{margin-left:auto}
+#player.music-mode.compact{width:min(300px,calc(100vw - 2rem));max-height:5.2rem;overflow:hidden;cursor:pointer}
+#player.music-mode.compact .stage{display:none}
+#player.music-mode.compact .pinfo{display:flex;align-items:center;gap:.6rem;padding:.65rem .8rem}
+#player.music-mode.compact .pinfo>div:first-child{min-width:0;flex:1}
+#player.music-mode.compact .pinfo h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:.9rem}
+#player.music-mode.compact .pinfo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#player.music-mode.compact .ctl{display:none}
+#musicProgress{width:100%;height:.35rem;accent-color:var(--red)}
 @media (max-width:720px){#player.music-mode{inset:auto .6rem calc(.6rem + env(safe-area-inset-bottom,0px)) .6rem;width:auto;max-width:none;max-height:calc(100dvh - 5rem);border-radius:14px}#player.music-mode .stage{aspect-ratio:16/9}#player.music-mode .pinfo{padding-bottom:.75rem}}

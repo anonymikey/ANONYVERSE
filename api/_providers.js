@@ -17,6 +17,7 @@ export const OPS = {
   "sports-live": O("sports", "sport"), "sports-today": O("sports", "sport"), "sports-replays": O("sports", "sport"),
   "trailer-search": O("movies", "raw", "q"),
   "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
+  "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"),
 };
 
 export const FRAMEX = {
@@ -41,6 +42,7 @@ export const DAVETECH = {
   ops: {
     "trailer-search": "/api/search?q={q}%20trailer&type=video&limit=1",
     "music-search": "/youtube/music/search?q={q}&type=songs&limit=20",
+    "music-download-mp3": "/downloader/ytmp3?url={url}", "music-download-mp4": "/downloader/ytmp4?url={url}", "music-download-audio": "/downloader/yta?url={url}",
   },
 };
 

@@ -47,6 +47,7 @@
   </div>
   <div class="pinfo">
     <div><h3 id="pTitle"></h3><small id="pMeta"></small></div>
+    <button class="x music-collapse" id="musicCollapse" type="button" hidden>Compact</button>
     <div class="ctl">
       <select id="res" aria-label="Quality"><option value="1080">1080p</option><option value="720" selected>720p</option><option value="480">480p</option><option value="360">360p</option></select>
       <div class="music-ctl" id="musicCtl" hidden>
@@ -54,8 +55,10 @@
         <button class="x" id="musicQueue" type="button">Add to queue</button>
         <select class="x" id="musicRepeat" aria-label="Repeat"><option value="off">Repeat off</option><option value="one">Repeat one</option><option value="all">Repeat queue</option></select>
         <label class="x music-auto"><input id="musicAuto" type="checkbox"> Autoplay suggestions</label>
+        <select class="x" id="musicMode" aria-label="Playback mode"><option value="audio">Audio mode</option><option value="video">Video mode</option></select>
         <select class="x" id="musicFormat" aria-label="Download format"><option value="original">Original file</option><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="mp4">MP4</option><option value="webm">WEBM</option></select>
         <button class="x" id="musicDownload" type="button">Download</button>
+        <progress id="musicProgress" max="100" value="0" hidden aria-label="Download preparation progress"></progress>
       </div>
       <button class="x" id="next" hidden>Next episode</button>
       <button class="x" id="dl" hidden>Download</button>

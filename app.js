@@ -309,6 +309,7 @@ let prev = "home";
 const route = () => (location.hash.slice(1) || "home");
 function render() {
   const r = route(), root = view; qSeq++; clearInterval(heroT);
+  if (cur?.k === "audio" && pl.open && r !== "music") { pl.classList.add("compact"); musicCollapse.textContent = "Expand"; }
   document.querySelectorAll("#nav a").forEach((a) => a.toggleAttribute("aria-current", a.dataset.r === r) || a.removeAttribute("aria-current"));
   document.querySelectorAll("#nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
   $("#title").textContent = r === "search" ? "Search" : (NAV.find((n) => n[0] === r) || ["", "Home"])[1];
@@ -410,10 +411,11 @@ function renderDetail(it, d) {
 }
 
 /* ---------- Player ---------- */
-const pl = $("#player"), vid = $("#vid"), frm = $("#frm"), st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload");
+const pl = $("#player"), vid = $("#vid"), frm = $("#frm"), st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicCollapse = $("#musicCollapse");
 let stallT, stalls = 0, lastS, nextT, cur = null, timer = null, hls = null, recovering = false, fails = 0, lastSave = 0;
 let musicRepeatMode = localStorage.getItem("anv:music-repeat") || "off";
 let musicAutoPlay = localStorage.getItem("anv:music-autoplay") === "1";
+let musicPlaybackMode = localStorage.getItem("anv:music-mode") || "audio";
 const pkey = () => `anv:p:${cur.k}:${cur.id}:${cur.se || 0}-${cur.ep || 0}`;
 const store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const resumable = () => cur && (cur.k === "title" || cur.k === "anime");
@@ -435,15 +437,16 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
   }, 15000);
 }
 function openPlayer(it, o = {}) {
-  cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
+  cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
   $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio";
-  if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "YouTube Music fallback · playback continues while you browse"; }
-  pl.classList.toggle("music-mode", it.k === "audio"); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
+  if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicCollapse.hidden = false; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "YouTube Music fallback · playback continues while you browse"; }
+  pl.classList.toggle("music-mode", it.k === "audio"); pl.classList.remove("compact"); syncMediaSession(); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
 }
 async function fetchPlay() {
   if (cur.k === "sport") { if (!cur.media) throw new Error("No live stream is available for this match yet"); return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" }; }
-  if (cur.k === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
+  if (cur.k === "audio" && musicPlaybackMode === "audio" && !cur.source && /^[A-Za-z0-9_-]{6,20}$/.test(cur.id || "")) { const d = await api("/api/music-download", { videoId: cur.id, format: "webm" }); cur.source = d.url; cur.actualFormat = d.format; }
+  if (cur.k === "audio" && musicPlaybackMode === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
   if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
   const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "title") p.resolution = $("#res").value;
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
@@ -472,6 +475,7 @@ async function refresh(resumeAt) {
 }
 const mediaErr = () => { const e = vid.error; return e ? ["", "aborted", "network error", "decode error", "source not supported"][e.code] || "code " + e.code : "unknown"; };
 function onFail() { if (!cur || !(vid.getAttribute("src") || hls)) return;
+  if (cur.k === "audio" && musicPlaybackMode === "audio" && !cur.audioFallback && cur.media) { cur.audioFallback = true; const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; if (id) { st.textContent = "Direct audio is unavailable here; switching to YouTube playback…"; setSource({ url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin), type: "embed" }, 0, true); return; } }
   if (lastS && lastS.type === "file" && !lastS.triedHls && window.Hls?.isSupported() && /m3u8|manifest|playlist/i.test(lastS.url)) { lastS.triedHls = true; setSource({ url: lastS.url, type: "hls" }, 0, true); return; } if (++fails > 3) { ld.classList.add("off"); st.textContent = "Playback keeps failing (" + mediaErr() + "). Try another quality or title."; return; } if (fails >= 2 && lastS?.provider) (cur.skip ||= []).push(lastS.provider); refresh(); }
 vid.addEventListener("error", onFail);
 vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); pb.hidden = true; st.textContent = ""; });
@@ -498,11 +502,31 @@ musicSave.onclick = () => { if (!cur) return; toast(ML.toggle(cur) ? "Saved to M
 musicQueue.onclick = () => { if (!cur) return; toast(`Added to queue · ${MQ.add(cur)} track${MQ.all().length === 1 ? "" : "s"}`); };
 musicRepeat.onchange = () => { musicRepeatMode = musicRepeat.value; localStorage.setItem("anv:music-repeat", musicRepeatMode); toast(musicRepeatMode === "off" ? "Repeat off" : musicRepeatMode === "one" ? "Repeating this track" : "Repeating the queue"); if (cur?.k === "audio" && cur.media) refresh(0); };
 musicAuto.onchange = () => { musicAutoPlay = musicAuto.checked; localStorage.setItem("anv:music-autoplay", musicAutoPlay ? "1" : "0"); };
-musicDownload.onclick = () => { if (!cur?.source || /youtube\.com|youtu\.be/i.test(cur.source)) { toast("Downloads are available only for verified direct provider files"); st.textContent = "This result uses a YouTube embed. ANONYVERSE does not convert or download YouTube media."; return; } if (musicFormat.value !== "original") { toast(`${musicFormat.value.toUpperCase()} conversion is not available for this source`); st.textContent = "Choose Original file, or use a provider that supplies a verified format-specific URL."; return; } const a = document.createElement("a"); a.href = cur.source; a.download = `${cur.title || "track"}`; a.target = "_blank"; a.rel = "noopener"; a.click(); };
+musicDownload.onclick = async () => {
+  if (!cur) return;
+  musicProgress.hidden = false; musicProgress.removeAttribute("value"); st.textContent = "Resolving verified download…";
+  try {
+    let d;
+    const requested = musicFormat.value === "original" ? (cur.source ? "original" : "webm") : musicFormat.value;
+    if (requested === "original" && cur.source && !/youtube\.com|youtu\.be/i.test(cur.source)) d = { url: cur.source, format: mediaType(cur.source) === "hls" ? "m3u8" : "file", filename: `${cur.title || "track"}` };
+    else d = await api("/api/music-download", { videoId: cur.id, format: requested === "original" ? "webm" : requested });
+    musicProgress.value = 100; st.textContent = d.note || `Ready: ${String(d.format || "file").toUpperCase()}. Starting download…`;
+    const a = document.createElement("a"); a.href = d.url; a.download = d.filename || `${cur.title || "track"}.${d.format || "bin"}`; a.target = "_blank"; a.rel = "noopener"; a.click();
+    toast(`Download ready · ${String(d.format || "file").toUpperCase()}`);
+  } catch (e) { musicProgress.value = 0; st.textContent = `Download failed (${e.message}).`; toast("Download could not be prepared"); }
+  finally { setTimeout(() => { musicProgress.hidden = true; musicProgress.removeAttribute("value"); }, 3500); }
+};
+musicMode.onchange = () => { musicPlaybackMode = musicMode.value; localStorage.setItem("anv:music-mode", musicPlaybackMode); if (cur?.k === "audio") { cur.audioFallback = false; cur.source = musicPlaybackMode === "video" ? "" : cur.source; refresh(0); } };
+musicCollapse.onclick = () => { pl.classList.toggle("compact"); musicCollapse.textContent = pl.classList.contains("compact") ? "Expand" : "Compact"; };
+function syncMediaSession() {
+  if (!cur || cur.k !== "audio" || !("mediaSession" in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: cur.title || "ANONYVERSE Music", artist: cur.artist || "", album: "ANONYVERSE Music", artwork: cur.poster ? [{ src: cur.poster }] : [] });
+  for (const [action, handler] of Object.entries({ play: () => vid.play().catch(() => refresh()), pause: () => vid.pause(), nexttrack: () => { const queue = MQ.all(); const n = queue.shift(); if (n) { MQ.set(queue); openPlayer(n); } }, previoustrack: () => { vid.currentTime = 0; } })) try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
+}
 $("#pip").onclick = () => document.pictureInPictureEnabled && !vid.hidden && vid.requestPictureInPicture().catch(() => {});
 const closePlayer = () => pl.close();
 $("#pclose").onclick = closePlayer; pl.addEventListener("click", (e) => { if (e.target === pl) closePlayer(); });
-pl.addEventListener("close", () => { clearTimeout(nextT); clearTimeout(stallT); if (cur && vid.currentTime > 5) saveProg(); cur = null; pl.classList.remove("music-mode"); musicCtl.hidden = true; clean(); vid.pause(); vid.removeAttribute("src"); vid.load(); frm.removeAttribute("src"); frm.hidden = true; vid.hidden = false; });
+pl.addEventListener("close", () => { clearTimeout(nextT); clearTimeout(stallT); if (cur && vid.currentTime > 5) saveProg(); cur = null; pl.classList.remove("music-mode", "compact"); musicCtl.hidden = true; musicCollapse.hidden = true; clean(); vid.pause(); vid.removeAttribute("src"); vid.load(); frm.removeAttribute("src"); frm.hidden = true; vid.hidden = false; });
 
 /* ---------- Extras: back button, footer, offline, install ---------- */
 let skipBack = 0, ignorePop = 0; // the phone Back button closes the player/details first
