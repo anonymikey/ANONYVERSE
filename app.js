@@ -447,11 +447,12 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
   clearTimeout(stallT); if (!lastS || lastS.type === "embed") return;
   stallT = setTimeout(() => {
     if (!cur || vid.readyState >= 2) return;
+    if (cur.k === "sport" && hls) { st.textContent = "Live feed is catching up…"; hls.startLoad(-1); armStall(); return; }
     if (++stalls > 4) { ld.classList.add("off"); st.textContent = "This source isn’t responding. Try a lower quality, another title, or tap Report."; return; }
     const rs = $("#res");
     if (cur.k === "title" && rs.selectedIndex < rs.options.length - 1) { rs.selectedIndex++; st.textContent = `Slow stream, trying ${rs.value}p…`; refresh(); return; }
     (cur.skip ||= []).push(lastS.provider); st.textContent = "Source is slow, trying another…"; refresh();
-  }, 15000);
+  }, cur.k === "sport" && lastS.type === "hls" ? 25000 : 15000);
 }
 function openPlayer(it, o = {}) {
   cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
@@ -496,7 +497,18 @@ function setSource(s, pos, play) {
   frm.hidden = true; frm.removeAttribute("src"); vid.hidden = false;
   vid.onloadedmetadata = () => { if (pos > 0 && isFinite(vid.duration) && pos < vid.duration - 2) vid.currentTime = pos; if (play) vid.play().catch(() => { pb.innerHTML = ico("play", 18) + " Tap to play"; pb.hidden = false; ld.classList.add("off"); }); };
   if (s.type === "hls" && !vid.canPlayType("application/vnd.apple.mpegurl") && window.Hls?.isSupported()) {
-    hls = new Hls(); hls.loadSource(s.url); hls.attachMedia(vid); hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) onFail(); });
+    hls = new Hls({
+      lowLatencyMode: true, liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5,
+      maxLiveSyncPlaybackRate: 1.15, maxBufferLength: 24, backBufferLength: 30,
+      highBufferWatchdogPeriod: 2, manifestLoadingMaxRetry: 6, levelLoadingMaxRetry: 6,
+      fragLoadingMaxRetry: 6, fragLoadingRetryDelay: 1000, fragLoadingMaxRetryTimeout: 8000,
+    });
+    hls.loadSource(s.url); hls.attachMedia(vid); hls.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal) return;
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) { st.textContent = "Live feed is reconnecting…"; hls.startLoad(-1); return; }
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { st.textContent = "Recovering live playback…"; hls.recoverMediaError(); return; }
+      onFail();
+    });
   } else { vid.src = s.url; vid.load(); }
 }
 async function refresh(resumeAt) {
