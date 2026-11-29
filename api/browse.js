@@ -1,4 +1,4 @@
-import { json, fail, pickList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
+import { json, fail, pickList, pickSportList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
 import { runList } from "./_router.js";
 import { OPS } from "./_providers.js";
 
@@ -9,7 +9,7 @@ export async function GET(request) {
   if (limited(request, 150)) return json({ error: "Too many requests. Please slow down a little." }, 429);
   const p = new URL(request.url).searchParams;
   const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
-  let op, vars = { page };
+  let op, vars = { page, date: new Date().toISOString().slice(0, 10) };
   if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
@@ -20,10 +20,10 @@ export async function GET(request) {
   const m = OPS[op];
   if (!m || m.k === "raw") return json({ error: "Unknown section" }, 400);
   try {
-    const r = await runList(request, m.d, op, vars, { accept: (d) => pickList(d).length > 0 });
+    const r = await runList(request, m.d, op, vars, { accept: (d) => (m.k === "sport" ? pickSportList(d) : pickList(d)).length > 0 });
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
-      for (const x of pickList(data)) {
+      for (const x of (m.k === "sport" ? pickSportList(data) : pickList(data))) {
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
         if (!(it.id || it.slug)) continue;
         const key = String(it.title ?? it.name).toLowerCase() + "|" + (it.year || it.id || it.slug);

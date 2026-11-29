@@ -3,7 +3,7 @@ import { session, findMatch } from "./_router.js";
 
 const num = (v) => (/^\d{1,4}$/.test(v || "") ? v : undefined);
 const RES = new Set(["360", "480", "720", "1080"]);
-const KIND = { title: ["movies", "stream"], anime: ["anime", "anime-stream"], audio: ["music", "music-stream"], ch1: ["livetv", "tv1-stream"], ch2: ["livetv", "tv2-stream"] };
+const KIND = { title: ["movies", "stream"], anime: ["anime", "anime-stream"], audio: ["music", "music-stream"], ch1: ["livetv", "tv1-stream"], ch2: ["livetv", "tv2-stream"], sport: ["sports", "sports-stream"] };
 
 function extract(k, d) {
   let url, type, expiresIn = findKey(d, ["expiresIn"]);
@@ -11,7 +11,7 @@ function extract(k, d) {
   else if (k === "audio") { url = d?.url ?? findUrl(d, /^(url|link|stream|audio|src|play)/i); type = url && typeOfUrl(url); }
   else if (k === "anime") { url = findUrl(d, /proxy/i) || findUrl(d, /^(url|stream|hls|src)/i); type = url && typeOfUrl(url); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   else if (k === "ch1") { url = findUrl(d, /^(url|stream|hls|src)/i); type = url && "hls"; if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
-  else { url = findUrl(d, /proxy/i); type = url && "hls"; if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
+  else { url = d?.url ?? findUrl(d, /proxy|m3u8|hls|stream|play/i); type = url && (/m3u8|hls/i.test(url) ? "hls" : "file"); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   return { url, type, expiresIn: Number(expiresIn) || undefined };
 }
 
@@ -44,7 +44,7 @@ export async function GET(request) {
       try {
         let pid = id;
         if (prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
-        const d = await S.call(prov, op, { id: pid, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, audio: p.get("type") === "dub" ? "dub" : "sub", country });
+        const d = await S.call(prov, op, { id: pid, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: (p.get("date") || "").slice(0, 20) });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
         await verifyStream(r.url, r.type);
         return json({ ...r, provider: prov.id, matched: prov.id !== pref });

@@ -20,6 +20,21 @@ export function pickList(d, depth = 0) {
   }
   return [];
 }
+export function pickSportList(d, depth = 0) {
+  if (depth > 5 || d == null) return [];
+  if (Array.isArray(d)) {
+    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away));
+    if (matches.length) return matches;
+    for (const x of d) { const found = pickSportList(x, depth + 1); if (found.length) return found; }
+    return [];
+  }
+  if (typeof d !== "object") return [];
+  for (const k of ["matchList", "matches", "fixtures", "replays", "list", "data", "result"]) {
+    const found = pickSportList(d[k], depth + 1); if (found.length) return found;
+  }
+  for (const v of Object.values(d)) { const found = pickSportList(v, depth + 1); if (found.length) return found; }
+  return [];
+}
 export function findKey(o, keys, depth = 0) {
   if (!o || typeof o !== "object" || depth > 5) return undefined;
   for (const k of keys) if (o[k] !== undefined && o[k] !== null && o[k] !== "") return o[k];
@@ -61,25 +76,29 @@ export function normChannel(x, k, country) {
   };
 }
 export function normSport(x) {
-  const home = nameOf(x.homeTeam ?? x.home ?? x.teamA ?? x.homeSide) || String(findKey(x, ["homeTeamName", "homeName", "teamAName"]) ?? "");
-  const away = nameOf(x.awayTeam ?? x.away ?? x.teamB ?? x.awaySide) || String(findKey(x, ["awayTeamName", "awayName", "teamBName"]) ?? "");
+  const homeObj = x.homeTeam ?? x.home ?? x.teamA ?? x.homeSide ?? x.team1;
+  const awayObj = x.awayTeam ?? x.away ?? x.teamB ?? x.awaySide ?? x.team2;
+  const home = nameOf(homeObj) || String(findKey(x, ["homeTeamName", "homeName", "teamAName"]) ?? "");
+  const away = nameOf(awayObj) || String(findKey(x, ["awayTeamName", "awayName", "teamBName"]) ?? "");
   const league = nameOf(x.league ?? x.competition ?? x.tournament) || String(findKey(x, ["leagueName", "competitionName", "tournamentName"]) ?? "");
-  const status = String(findKey(x, ["status", "matchStatus", "state", "matchState"]) ?? "");
+  const status = String(findKey(x, ["status", "matchStatus", "state", "matchState", "statusLive"]) ?? "");
   const score = x.score ?? x.result ?? {};
-  const homeScore = score?.home ?? score?.homeScore ?? x.homeScore ?? x.homeGoals;
-  const awayScore = score?.away ?? score?.awayScore ?? x.awayScore ?? x.awayGoals;
+  const homeScore = score?.home ?? score?.homeScore ?? x.homeScore ?? x.homeGoals ?? homeObj?.score ?? x.teamMatchInfo1?.score;
+  const awayScore = score?.away ?? score?.awayScore ?? x.awayScore ?? x.awayGoals ?? awayObj?.score ?? x.teamMatchInfo2?.score;
   const startTime = findKey(x, ["startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? "";
   const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
-  const media = typeof x.media === "string" ? x.media : findUrl(x, /proxy|m3u8|hls|stream|media|play/i) || "";
-  const homeArt = x.homeLogo ?? x.homeTeam?.logo ?? x.home?.logo ?? x.teamA?.logo ?? x.homeSide?.logo;
-  const awayArt = x.awayLogo ?? x.awayTeam?.logo ?? x.away?.logo ?? x.teamB?.logo ?? x.awaySide?.logo;
-  const poster = img(x.poster ?? x.cover ?? x.logo ?? x.leagueLogo ?? x.thumbnail ?? x.image ?? homeArt ?? awayArt) || findUrl(x, /logo|crest|badge|team|image|thumb/i) || "";
+  const media = typeof x.media === "string" ? x.media : x.playPath || x.streamPath || x.liveSourceUrl || findUrl(x, /proxy|m3u8|hls|stream|media|play/i) || "";
+  const homeArt = x.homeLogo ?? homeObj?.logo ?? homeObj?.avatar ?? homeObj?.image;
+  const awayArt = x.awayLogo ?? awayObj?.logo ?? awayObj?.avatar ?? awayObj?.image;
+  const leagueArt = x.leagueItem?.avatar ?? x.leagueItem?.logo;
+  const poster = img(x.poster ?? x.cover ?? x.logo ?? x.leagueLogo ?? x.thumbnail ?? x.image ?? leagueArt ?? homeArt ?? awayArt) || findUrl(x, /logo|crest|badge|team|image|thumb/i) || "";
+  const live = /live|living|ongoing|matchin|progress/i.test(`${status} ${x.statusLive || ""}`) && !/ended|finish|notstart|unlive/i.test(`${status} ${x.statusLive || ""}`);
   return {
-    k: "sport", id: String(x.matchId ?? x.id ?? ""),
+    k: "sport", id: String(x.matchId ?? x.id ?? ""), homeTeam: home, awayTeam: away,
     title: home && away ? `${home} vs ${away}` : x.title ?? x.name ?? "Match",
-    sub: league, status, startTime: String(startTime || ""), endTime: String(endTime || ""),
+    sub: league, status, live, sportType: String(x.sportType ?? x.type ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
     score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
-    poster,
+    poster, homeArt: img(homeArt), awayArt: img(awayArt), leagueArt: img(leagueArt),
     media, type: "sport",
   };
 }

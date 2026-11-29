@@ -14,7 +14,21 @@ export const OPS = {
   "anime-search": O("anime", "anime", "q"), "anime-episodes": O("anime", "raw", "id"), "anime-stream": O("anime", "raw", "id, ep, audio"),
   "tv-ke": O("livetv", "ch1"), "tv-country": O("livetv", "ch2", "country"), countries: O("livetv", "chips"),
   "tv1-stream": O("livetv", "raw", "id"), "tv2-stream": O("livetv", "raw", "id, country"),
-  "sports-live": O("sports", "sport"), "sports-today": O("sports", "sport"), "sports-replays": O("sports", "sport"),
+  "sports-live": O("sports", "sport"), "sports-today": O("sports", "sport"), "sports-replays": O("sports", "sport", "page, date"), "sports-home": O("sports", "sport"),
+  "sports-leagues": O("sports", "chips"), "sports-match-detail": O("sports", "raw", "id"), "sports-match-stats": O("sports", "raw", "id"),
+  "sports-match-events": O("sports", "raw", "id"), "sports-match-lineup": O("sports", "raw", "id"), "sports-match-head2head": O("sports", "raw", "id"),
+  "sports-match-flow": O("sports", "raw", "id"), "sports-standings": O("sports", "raw", "id"), "sports-highlights": O("sports", "raw", "id"),
+  "sports-news": O("sports", "raw", "page"), "sports-stream": O("sports", "raw", "id, sportType, date"),
+  "sports-live-schedule": O("sports", "raw", "date"), "sports-live-leagues": O("sports", "chips"), "sports-live-resource": O("sports", "raw", "url"),
+  "sports-mobile-leagues": O("sports", "chips"), "sports-mobile-matches": O("sports", "sport", "date"), "sports-mobile-sub-list": O("sports", "raw", "id"),
+  "sports-mobile-range": O("sports", "sport", "date"), "sports-mobile-standings": O("sports", "raw", "id"), "sports-mobile-match-detail": O("sports", "raw", "id"),
+  "sports-mobile-match-resources": O("sports", "raw", "id"), "sports-mobile-match-events": O("sports", "raw", "id"), "sports-mobile-match-flow": O("sports", "raw", "id"),
+  "sports-mobile-has-new": O("sports", "raw", "id"), "sports-mobile-news": O("sports", "raw", "page"),
+  "sports-fixtures": O("sports", "sport", "date"), "sports-league-matches": O("sports", "sport", "id"), "sports-sportz-detail": O("sports", "raw", "id"),
+  "sports-sportz-stats": O("sports", "raw", "id"), "sports-sportz-events": O("sports", "raw", "id"), "sports-sportz-lineup": O("sports", "raw", "id"),
+  "sports-sportz-head2head": O("sports", "raw", "id"), "sports-sportz-flow": O("sports", "raw", "id"), "sports-league-standings": O("sports", "raw", "id"),
+  "sports-highlights-banner": O("sports", "raw", "page"), "sports-recommendations": O("sports", "sport"), "sports-sportz-news": O("sports", "raw", "page"),
+  "sports-replay": O("sports", "raw", "id"), "sports-sportz-stream": O("sports", "raw", "id"), "sports-sportz-resource": O("sports", "raw", "url"),
   "trailer-search": O("movies", "raw", "q"),
   "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
   "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"), "music-download-xcasper": O("music", "raw", "id"),
@@ -52,7 +66,25 @@ export const XCASPER = {
   ops: {
     trending: "/api/trending?page={page}&perPage=40", "popular-movies": "/api/hot",
     "popular-series": "/api/trending?page={page}&perPage=40", search: "/api/search?keyword={q}&page={page}&perPage=40&subjectType=0",
-    detail: "/api/detail?subjectId={id}", "music-search": "/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6", "music-download-xcasper": "/api/music/download?subjectId={id}&subjectType=6",
+    detail: "/api/detail?subjectId={id}",
+    "sports-live": "/api/live", "sports-today": "/api/live/schedule", "sports-replays": "/api/sportz/replays?date={date}",
+    "sports-home": "/api/sportz/homepage", "sports-leagues": "/api/live/leagues",
+    "sports-match-detail": "/api/sportz/match/detail?matchId={id}", "sports-match-stats": "/api/sportz/match/stats?matchId={id}",
+    "sports-match-events": "/api/sportz/match/events?matchId={id}", "sports-match-lineup": "/api/sportz/match/lineup?matchId={id}",
+    "sports-match-head2head": "/api/sportz/match/head-to-head?matchId={id}", "sports-match-flow": "/api/sportz/match/flow?matchId={id}",
+    "sports-standings": "/api/sportz/league/standings?leagueId={id}", "sports-highlights": "/api/sportz/highlights?matchId={id}",
+    "sports-news": "/api/sportz/news?page={page}", "sports-stream": "/api/live/stream?matchId={id}&sportType={sportType}&date={date}",
+    "sports-live-schedule": "/api/live/schedule?date={date}", "sports-live-leagues": "/api/live/leagues", "sports-live-resource": "/api/live/resource?url={url}",
+    "sports-mobile-leagues": "/api/live/mobile/leagues", "sports-mobile-matches": "/api/live/mobile/matches?date={date}", "sports-mobile-sub-list": "/api/live/mobile/matches/sub-list?matchId={id}",
+    "sports-mobile-range": "/api/live/mobile/matches/range?date={date}", "sports-mobile-standings": "/api/live/mobile/standings?leagueId={id}", "sports-mobile-match-detail": "/api/live/mobile/match-detail?matchId={id}",
+    "sports-mobile-match-resources": "/api/live/mobile/match-resources?matchId={id}", "sports-mobile-match-events": "/api/live/mobile/match-events?matchId={id}", "sports-mobile-match-flow": "/api/live/mobile/match-flow?matchId={id}",
+    "sports-mobile-has-new": "/api/live/mobile/match-flow/has-new?matchId={id}", "sports-mobile-news": "/api/live/mobile/news?page={page}",
+    "sports-fixtures": "/api/sportz/fixtures?date={date}", "sports-league-matches": "/api/sportz/league/matches?leagueId={id}", "sports-sportz-detail": "/api/sportz/match/detail?matchId={id}",
+    "sports-sportz-stats": "/api/sportz/match/stats?matchId={id}", "sports-sportz-events": "/api/sportz/match/events?matchId={id}", "sports-sportz-lineup": "/api/sportz/match/lineup?matchId={id}",
+    "sports-sportz-head2head": "/api/sportz/match/head-to-head?matchId={id}", "sports-sportz-flow": "/api/sportz/match/flow?matchId={id}", "sports-league-standings": "/api/sportz/league/standings?leagueId={id}",
+    "sports-highlights-banner": "/api/sportz/highlights/banner?page={page}", "sports-recommendations": "/api/sportz/recommendations", "sports-sportz-news": "/api/sportz/news?page={page}",
+    "sports-replay": "/api/sportz/replay?matchId={id}", "sports-sportz-stream": "/api/sportz/stream?matchId={id}", "sports-sportz-resource": "/api/sportz/resource?url={url}",
+    "music-search": "/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6", "music-download-xcasper": "/api/music/download?subjectId={id}&subjectType=6",
   },
 };
 
@@ -84,7 +116,9 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), cache: "no-store", redirect: "follow" });
   if (!res.ok) { const d = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160); throw new HttpError(res.status, `${p.id} ${res.status}${d ? ": " + d : ""}`); }
   if (raw) return { status: res.status };
-  let data; try { data = await res.json(); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
+  const body = await res.text();
+  if (op === "sports-stream" && /^\s*#EXTM3U/i.test(body)) return { url: url.toString(), type: "hls" };
+  let data; try { data = JSON.parse(body); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
   if (p.check && data?.[p.check] !== true) throw new HttpError(502, `${p.id}: provider returned an unsuccessful response`);
   return data;
 }

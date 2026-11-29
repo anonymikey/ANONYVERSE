@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { pickList, findUrl, HttpError } from "./_lib.js";
+import { pickList, pickSportList, findUrl, HttpError } from "./_lib.js";
 import { kv, toObj, persistent, storeState } from "./_store.js";
 import { loadConfig, saveConfig, callProvider, assertPublicUrl, safeUrl, OPS, DOMAINS } from "./_providers.js";
 import { breaker } from "./_router.js";
@@ -38,7 +38,7 @@ function endpoints(j) {
   walk(j, 0, ""); return out;
 }
 
-const STREAM_OPS = ["stream", "anime-stream", "tv1-stream", "tv2-stream"];
+const STREAM_OPS = ["stream", "anime-stream", "tv1-stream", "tv2-stream", "sports-stream"];
 // Fetches the first KB of a playback URL the way a browser would, and explains what came back.
 async function probeUrl(first, site) {
   let url = first;
@@ -66,7 +66,7 @@ async function probeUrl(first, site) {
 
 async function probe(p, domain, op, request) {
   const t = Date.now();
-  try { const d = await callProvider(p, op, PV, request, 8000); return { id: p.id, domain, op, ok: true, ms: Date.now() - t, count: pickList(d).length }; }
+  try { const d = await callProvider(p, op, PV, request, 8000); return { id: p.id, domain, op, ok: true, ms: Date.now() - t, count: OPS[op]?.k === "sport" ? pickSportList(d).length : pickList(d).length }; }
   catch (e) { return { id: p.id, domain, op, ok: false, ms: Date.now() - t, error: String(e.message).slice(0, 160), status: e.status }; }
 }
 async function ping(p, request) {
@@ -132,7 +132,7 @@ async function handle(request) {
     }
     if (a === "probe" && post) {
       const cfg = await loadConfig(true), p = cfg.providers[body.provider];
-      if (!p || !STREAM_OPS.includes(body.op)) return no({ error: "Pick a provider and a stream operation (stream, anime-stream, tv1-stream or tv2-stream)." }, 400);
+      if (!p || !STREAM_OPS.includes(body.op)) return no({ error: "Pick a provider and a stream operation (stream, anime-stream, tv1-stream, tv2-stream or sports-stream)." }, 400);
       const vars = { ...PV, ...(body.vars || {}) }, site = (process.env.SITE_URL || new URL(request.url).origin).replace(/\/$/, "");
       try {
         const d = await callProvider(p, body.op, vars, request, 10000);

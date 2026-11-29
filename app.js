@@ -116,11 +116,14 @@ const art = (it, cls = "art") => {
   if (!it.poster) return ph();
   const i = new Image(); i.className = cls; i.loading = "lazy"; i.alt = ""; i.referrerPolicy = "no-referrer"; i.src = it.poster; i.onerror = () => i.replaceWith(ph()); return i;
 };
-const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.status].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
-const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : openPlayer(it);
+const sportWhen = (it) => { const n = Number(it.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
+const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.live ? "Live now" : it.status, sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
+const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
 function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
   c.append(art(it));
+  if (it.k === "sport") { const s = document.createElement("div"); s.className = "sport-score"; s.innerHTML = `<b>${esc(sportScore(it) || "VS")}</b><small>${esc(it.live ? "LIVE NOW" : it.status || "Scheduled")}</small>`; c.append(s); }
   const pl = document.createElement("div"); pl.className = "play"; pl.innerHTML = `<span>${ico("play", 22)}</span>`; c.append(pl);
   if (it.k === "ch1" || it.k === "ch2" || it.live || (it.k === "sport" && /live|progress|ongoing|play/i.test(it.status))) { const l = document.createElement("span"); l.className = "live"; l.textContent = "LIVE"; c.append(l); }
   if (it.k === "audio") c.append(musicSaveBtn(it, () => onWL?.(c)), queueBtn(it));
@@ -223,7 +226,7 @@ function viewHome(root) {
   }
   top.slice(0, 2).forEach(({ t }) => add(`Because you searched “${t}”`, { q: t }, { optional: 1 }));
   add("Trending now", { s: "trending" });
-  add("Live sports", { s: "sports-live" }, { optional: 1 });
+  add("Live sports now", { s: "sports-live" }, { optional: 1, filter: (i) => i.live });
   add("Live TV", { s: "tv-ke" }, { optional: 1 });
   add("Popular movies", { s: "popular-movies" });
   add("Popular shows", { s: "popular-series" });
@@ -272,7 +275,8 @@ function viewGrid(name, root) {
     try {
       const d = await api("/api/browse", p); if (my !== busy) return; if (reset) gd.innerHTML = "";
       gd.classList.toggle("land", ["sport", "ch1", "ch2"].includes(d.kind));
-      const fresh = d.items.filter((i) => !seen.has(i.k + i.id)); fresh.forEach((i) => { seen.add(i.k + i.id); if (p.s === "sports-live") i.live = true; gd.append(card(i)); });
+      const source = name === "sports" && p.s === "sports-live" ? d.items.filter((i) => i.live) : d.items;
+      const fresh = source.filter((i) => !seen.has(i.k + i.id)); fresh.forEach((i) => { seen.add(i.k + i.id); gd.append(card(i)); });
       gm.textContent = seen.size ? "" : name === "sports" ? "No matches with streams right now. Check back soon." : "Nothing here yet."; mr.hidden = !(c.paged && fresh.length >= 8);
     } catch (e) { if (my !== busy) return; if (reset) gd.innerHTML = ""; gm.textContent = `Couldn’t load (${e.message}).`; }
   }
@@ -373,6 +377,18 @@ async function openDetail(it) {
     }).catch(() => {});
   }
 }
+async function openSportDetail(it) {
+  const tok = ++dTok, detailOps = ["sports-match-detail", "sports-match-stats", "sports-match-events", "sports-match-lineup", "sports-match-head2head", "sports-match-flow"];
+  const when = sportWhen(it), score = sportScore(it);
+  box.innerHTML = `<div class="sport-detail-head"><div class="sport-crest">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : ""}<b>${esc(it.homeTeam || "Home")}</b></div><div><span class="tag">${esc(it.live ? "LIVE NOW" : it.status || "MATCH")}</span><strong>${esc(score || "VS")}</strong><small>${esc(it.sub || "Sports")}${when ? " · " + esc(when) : ""}</small></div><div class="sport-crest">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : ""}<b>${esc(it.awayTeam || "Away")}</b></div></div><div class="dbody"><div class="actions" id="sportActions"></div><div class="sport-panels" id="sportPanels"><p class="msg">Loading match details…</p></div></div>`;
+  showD(dlg); const A = $("#sportActions"), B = $("#sportPanels");
+  const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (it.live ? " Watch live" : " Open stream"); play.disabled = !it.media; play.onclick = () => { dlg.close(); openPlayer(it); }; A.append(play);
+  const addPanel = (label, payload) => { if (!payload) return; const text = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2); const s = document.createElement("details"); s.open = label === "Match details"; s.innerHTML = `<summary>${esc(label)}</summary><pre>${esc(text.slice(0, 12000))}</pre>`; B.append(s); };
+  const results = await Promise.allSettled(detailOps.map((op) => api("/api/sports-detail", { op, id: it.id, p: it.p || "", sportType: it.sportType || "football", date: it.startTime || "" })));
+  if (tok !== dTok || !dlg.open) return; B.innerHTML = "";
+  results.forEach((r, i) => { if (r.status === "fulfilled") addPanel(["Match details", "Statistics", "Events timeline", "Lineup", "Head-to-head", "Match flow"][i], r.value.data); });
+  if (!B.children.length) B.innerHTML = `<p class="msg">Detailed match data is not available from the current provider.</p>`;
+}
 function renderDetail(it, d) {
   const seasons = d.seasons || [], series = seasons.length > 0 || isSeriesT(it) || it.k === "anime";
   const metas = [it.year || d.year, d.runtime, d.rating && "★ " + d.rating, ...(d.genres || [])].filter(Boolean);
@@ -465,10 +481,10 @@ musicFloat.addEventListener("pointermove", (e) => { if (!floatDrag || e.pointerI
 musicFloat.addEventListener("pointerup", (e) => { if (!floatDrag || e.pointerId !== floatDrag.id) return; const d = floatDrag; floatDrag = null; musicFloat.releasePointerCapture?.(e.pointerId); if (d.moved) { const r = musicFloat.getBoundingClientRect(); try { localStorage.setItem("anv:music-float", JSON.stringify({ x: r.left, y: r.top })); } catch {} } else { if (!pl.open) showD(pl, false); pl.classList.remove("compact"); } });
 addEventListener("resize", () => { if (musicFloat.style.left) placeMusicFloat(parseFloat(musicFloat.style.left), parseFloat(musicFloat.style.top)); });
 async function fetchPlay() {
-  if (cur.k === "sport") { if (!cur.media) throw new Error("No live stream is available for this match yet"); return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" }; }
+  if (cur.k === "sport" && cur.media && /^https?:\/\//i.test(cur.media)) return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" };
   if (cur.k === "audio" && musicPlaybackMode === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
   if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
-  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "title") p.resolution = $("#res").value;
+  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "sport") { p.sportType = cur.sportType || "football"; p.date = cur.startTime || ""; } if (cur.k === "title") p.resolution = $("#res").value;
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
   return api("/api/play", p);
 }

@@ -19,7 +19,7 @@ await kv([["SET", "anv:cfg", JSON.stringify({
 const { GET: browse } = await import("../api/browse.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
-const { normSport, normAudio } = await import("../api/_lib.js");
+const { normSport, normAudio, pickSportList } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
@@ -50,6 +50,11 @@ test("sports normalizer preserves match metadata from common provider fields", (
 test("sports normalizer exposes real team artwork for previews", () => {
   const it = normSport({ id: "m3", home: { name: "A", logo: { url: "https://img.example/home.png" } }, away: { name: "B" } });
   assert.equal(it.poster, "https://img.example/home.png");
+});
+test("XCasper sports payloads flatten nested matches and preserve live metadata", () => {
+  const list = pickSportList({ success: true, data: { list: [{ matchList: [{ id: "x-m1", team1: { name: "Arsenal", avatar: "https://img.example/a.png", score: "1" }, team2: { name: "City", avatar: "https://img.example/c.png", score: "0" }, status: "MatchIng", statusLive: "Living", startTime: 1795969800000, playPath: "/api/live/stream?matchId=x-m1" }] }] } });
+  const it = normSport(list[0]);
+  assert.equal(it.title, "Arsenal vs City"); assert.equal(it.live, true); assert.equal(it.homeArt, "https://img.example/a.png"); assert.equal(it.media, "/api/live/stream?matchId=x-m1");
 });
 test("music browse normalizes Dave Tech YouTube results as playable audio cards", async () => {
   const original = globalThis.fetch;
@@ -108,6 +113,22 @@ test("XCasper search and Dave Tech trailer operations use their mapped contracts
   const d = await callProvider(DAVETECH, "trailer-search", { q: "Avatar" }, req);
   assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1"); assert.match(XCASPER.ops["music-download-xcasper"], /subjectId=\{id\}/);
   assert.match(urls[0], /subjectType=0/); assert.match(urls[1], /type=video/);
+  globalThis.fetch = original;
+});
+test("XCasper sports mappings use live and dated replay contracts", async () => {
+  const original = globalThis.fetch; const urls = [];
+  globalThis.fetch = async (u) => { urls.push(String(u)); return Response.json({ success: true, data: { matchList: [{ id: "m1", team1: { name: "A" }, team2: { name: "B" } }] } }); };
+  const req = new Request("https://anonymiketech.com/");
+  await callProvider(XCASPER, "sports-live", {}, req);
+  await callProvider(XCASPER, "sports-replays", { date: "2026-11-29" }, req);
+  assert.match(urls[0], /\/api\/live$/); assert.match(urls[1], /\/api\/sportz\/replays\?date=2026-11-29/);
+  globalThis.fetch = original;
+});
+test("XCasper sports stream playlists are returned as HLS sources", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200 });
+  const d = await callProvider(XCASPER, "sports-stream", { id: "m1", sportType: "football", date: "2026-11-29" }, new Request("https://anonymiketech.com/"));
+  assert.equal(d.type, "hls"); assert.match(d.url, /\/api\/live\/stream\?matchId=m1/);
   globalThis.fetch = original;
 });
 test("admin saves keep XCasper playback guarded", async () => {
