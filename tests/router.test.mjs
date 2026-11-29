@@ -17,8 +17,9 @@ await kv([["SET", "anv:cfg", JSON.stringify({
   domains: { sports: { mode: "auto", order: ["framex", "backup"] }, movies: { mode: "auto", order: ["framex", "backup"] }, anime: {}, livetv: {},
 }})]]);
 const { GET: browse } = await import("../api/browse.js");
+const { GET: play } = await import("../api/play.js");
 const { normSport } = await import("../api/_lib.js");
-const { callProvider, XCASPER, DAVETECH } = await import("../api/_providers.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
 
@@ -44,6 +45,22 @@ test("sports normalizer preserves match metadata from common provider fields", (
   assert.equal(it.startTime, "2026-11-29T15:00:00Z");
   assert.equal(it.media, "https://media.example/match.m3u8");
 });
+test("sports normalizer exposes real team artwork for previews", () => {
+  const it = normSport({ id: "m3", home: { name: "A", logo: { url: "https://img.example/home.png" } }, away: { name: "B" } });
+  assert.equal(it.poster, "https://img.example/home.png");
+});
+test("playback rejects a provider URL that returns an error document", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    u = String(u);
+    if (u.includes("framex") && u.includes("stream-url")) return Response.json({ url: "https://media.example/missing.mp4" });
+    if (u.includes("media.example/missing")) return Response.json({ error: "No video resource" }, { status: 404 });
+    return new Response("{}", { status: 404 });
+  };
+  const r = await play(new Request("https://anonymiketech.com/api/play?k=title&id=movie1&p=framex&title=Movie&resolution=720"));
+  assert.equal(r.status, 404); assert.match(await r.text(), /Stream is unavailable/);
+  globalThis.fetch = original;
+});
 test("provider envelopes are validated and browser-compatible headers are sent", async () => {
   const original = globalThis.fetch; let headers;
   globalThis.fetch = async (_u, opts) => { headers = opts.headers; return Response.json({ status: true, result: { ok: 1 } }); };
@@ -66,6 +83,19 @@ test("XCasper search and Dave Tech trailer operations use their mapped contracts
   assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1");
   assert.match(urls[0], /subjectType=0/); assert.match(urls[1], /type=video/);
   globalThis.fetch = original;
+});
+test("admin saves keep XCasper playback guarded", async () => {
+  await saveConfig({
+    providers: {
+      framex: { enabled: true, ops: {} },
+      davetech: { enabled: true, ops: DAVETECH.ops },
+      xcasper: { enabled: true, ops: { ...XCASPER.ops, stream: "/api/play?subjectId={id}" } },
+    },
+    domains: { movies: {}, anime: {}, livetv: {}, sports: {} },
+  });
+  const cfg = await loadConfig(true);
+  assert.equal(cfg.providers.xcasper.ops.stream, undefined);
+  assert.equal(cfg.providers.xcasper.check, "success");
 });
 test("admin needs a token and a CSRF header", async () => {
   assert.equal((await admin.GET(new Request("https://x/api/admin?a=state"))).status, 401);

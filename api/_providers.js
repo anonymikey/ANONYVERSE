@@ -118,6 +118,17 @@ export async function loadConfig(force) {
 async function cleanProvider(id, r) {
   if (id === "framex") return { enabled: r.enabled !== false, ops: Object.fromEntries(Object.entries(r.ops || {}).filter(([o, t]) => OPS[o] && /^\/[^\s]{0,299}$/.test(t || "") && FRAMEX.ops[o] !== t)) };
   if (!/^[a-z0-9-]{2,24}$/.test(id)) throw new HttpError(400, "Provider id: 2-24 characters, a-z 0-9 and dashes");
+  if (BUILTINS[id]) {
+    const preset = BUILTINS[id], ops = {};
+    for (const [op, t] of Object.entries(r.ops || {})) {
+      const s = String(t || "").trim();
+      if (!s || !OPS[op] || !/^\/[^\s]{0,299}$/.test(s)) continue;
+      // XCasper playback is deliberately guarded; never resurrect a legacy stream mapping from Redis.
+      if (id === "xcasper" && !preset.ops[op]) continue;
+      ops[op] = s;
+    }
+    return { enabled: r.enabled !== false, ops };
+  }
   const base = String(r.base || "").trim().replace(/\/$/, ""); await assertPublicUrl(base);
   const a = r.auth || {}, type = ["none", "header", "bearer", "query"].includes(a.type) ? a.type : "none";
   if (type !== "none" && !/^[A-Z][A-Z0-9_]{1,59}$/.test(a.env || "")) throw new HttpError(400, "Authentication needs an environment variable name such as MY_API_KEY");

@@ -151,7 +151,7 @@ V.Routing=()=>{
    ${c.mode==="manual"?`<select data-d="${d}" data-f="manual">${c.order.map(id=>`<option value="${id}" ${c.manual===id?"selected":""}>${esc(S.cfg.providers[id]?.name||id)}</option>`).join("")}</select>`
    :c.order.map((id,i)=>`<div class="ord"><span class="muted">${i+1}</span><span style="flex:1"><span class="dot ${status(id)[0]}"></span>${esc(S.cfg.providers[id]?.name||id)} ${S.cfg.providers[id]?.enabled===false?'<span class="tag">disabled</span>':""}${tripped(id)?'<span class="tag no">paused</span>':""}</span><button class="btn sm" data-act="up" data-d="${d}" data-p="${id}">↑</button><button class="btn sm" data-act="down" data-d="${d}" data-p="${id}">↓</button></div>`).join("")||'<div class="muted sm">No provider supports this section yet.</div>'}</div>`).join("")}</div>
   <div class="row"><button class="btn red" id="saveR">Save routing</button></div>`;
-  document.querySelectorAll("#main select[data-f]").forEach(s=>s.onchange=()=>{S.cfg.domains[s.dataset.d][s.dataset.f]=s.value;V.Routing()});
+  document.querySelectorAll("#main select[data-f]").forEach(s=>s.onchange=()=>{S.cfg.domains[s.dataset.d][s.dataset.f]=s.value;if(s.dataset.f==="mode")V.Routing();else{const save=$("#saveR");if(save)save.textContent="Save routing *";toast("Routing change pending — save when ready")}});
   $("#saveR").onclick=()=>saveCfg("Routing saved");
 };
 
