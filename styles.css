@@ -242,6 +242,12 @@ main{min-height:60vh}
 #player.music-mode.compact .pinfo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 #player.music-mode.compact .ctl{display:none}
 #musicProgress{width:100%;height:.35rem;accent-color:var(--red)}
+.music-float{position:fixed;right:1rem;bottom:1rem;z-index:70;display:flex;align-items:center;gap:.65rem;max-width:min(280px,calc(100vw - 1.2rem));padding:.42rem .75rem .42rem .42rem;border:1px solid #70404a;border-radius:999px;background:linear-gradient(135deg,#3a111b,#171116 72%);color:var(--ink);box-shadow:0 12px 36px #000c;cursor:pointer;text-align:left}
+.music-float:hover{border-color:var(--red2);transform:translateY(-2px)}
+.music-disc{width:42px;height:42px;flex:none;padding:3px;border-radius:50%;background:radial-gradient(circle,#e7b7a6 0 8%,#35131b 9% 27%,#0d0d10 28% 53%,#762431 54% 57%,#0d0d10 58%);animation:music-spin 4s linear infinite;box-shadow:0 0 0 2px #e5091466,0 0 20px #e5091444}
+.music-disc img{width:100%;height:100%;border-radius:50%;object-fit:cover;opacity:.9;mix-blend-mode:screen}
+.music-float-copy{min-width:0;display:grid;line-height:1.2}.music-float-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem}.music-float-copy small{color:#d2bfc4;font-size:.7rem}
+@keyframes music-spin{to{rotate:360deg}}
 @media (max-width:720px){#player.music-mode{inset:auto .6rem calc(.6rem + env(safe-area-inset-bottom,0px)) .6rem;width:auto;max-width:none;max-height:calc(100dvh - 5rem);border-radius:14px}#player.music-mode .stage{aspect-ratio:16/9}#player.music-mode .pinfo{padding-bottom:.75rem}}
 @media (max-width:520px){
  .top{align-items:center}
@@ -262,4 +268,7 @@ main{min-height:60vh}
  .hero{margin-left:.55rem;margin-right:.55rem}.sec,.tabs{padding-left:.65rem;padding-right:.65rem}
  .grid,.grid.land{gap:.5rem}.card .cap{padding-left:.45rem;padding-right:.45rem}
  .row .card.p{width:108px}.row .card.l{width:166px}
+}
+@media (max-width:720px){
+ .music-float{right:.65rem;bottom:calc(70px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 1.3rem)}
 }

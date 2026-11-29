@@ -77,8 +77,9 @@ export async function GET(request) {
           thumbnail: media.thumbnail || null,
           provider: provider.id,
           validation: probed ? "media-probe-ok" : "signed-provider-url",
+          downloadable: probed,
           progress: { stage: "ready", percent: 100, byteProgress: false },
-          note: actual !== format ? `Dave Tech returned ${actual.toUpperCase()} for the requested ${format.toUpperCase()} format; no unverified conversion was applied.` : "",
+          note: !probed ? "Dave Tech returned an IP-bound Googlevideo URL that this browser cannot download directly. Playback remains available through Video mode; no blank download tab was opened." : actual !== format ? `Dave Tech returned ${actual.toUpperCase()} for the requested ${format.toUpperCase()} format; no unverified conversion was applied.` : "",
         });
       } catch (e) { last = e; }
     }

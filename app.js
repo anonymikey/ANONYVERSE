@@ -411,7 +411,7 @@ function renderDetail(it, d) {
 }
 
 /* ---------- Player ---------- */
-const pl = $("#player"), vid = $("#vid"), frm = $("#frm"), st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicCollapse = $("#musicCollapse");
+const pl = $("#player"), vid = $("#vid"), frm = $("#frm"), st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicCollapse = $("#musicCollapse"), musicFloat = $("#musicFloat"), musicFloatArt = $("#musicFloatArt"), musicFloatTitle = $("#musicFloatTitle");
 let stallT, stalls = 0, lastS, nextT, cur = null, timer = null, hls = null, recovering = false, fails = 0, lastSave = 0;
 let musicRepeatMode = localStorage.getItem("anv:music-repeat") || "off";
 let musicAutoPlay = localStorage.getItem("anv:music-autoplay") === "1";
@@ -441,7 +441,15 @@ function openPlayer(it, o = {}) {
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
   $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio";
   if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicCollapse.hidden = false; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "YouTube Music fallback · playback continues while you browse"; }
-  pl.classList.toggle("music-mode", it.k === "audio"); pl.classList.remove("compact"); syncMediaSession(); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
+  pl.classList.toggle("music-mode", it.k === "audio"); pl.classList.remove("compact"); updateMusicFloat(); syncMediaSession(); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
+}
+function updateMusicFloat() {
+  const on = !!cur?.k && cur.k === "audio";
+  musicFloat.hidden = !on;
+  if (!on) return;
+  musicFloatTitle.textContent = cur.title || "Now playing";
+  musicFloatArt.src = cur.poster || "/assets/logo.png";
+  musicFloat.classList.toggle("playing", !vid.paused || frm.src);
 }
 async function fetchPlay() {
   if (cur.k === "sport") { if (!cur.media) throw new Error("No live stream is available for this match yet"); return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" }; }
@@ -455,7 +463,7 @@ async function fetchPlay() {
 function clean() { hls?.destroy(); hls = null; clearTimeout(timer); }
 function setSource(s, pos, play) {
   hls?.destroy(); hls = null; st.textContent = "";
-  if (s.type === "embed") { vid.pause(); vid.hidden = true; frm.hidden = false; frm.onload = () => ld.classList.add("off"); frm.src = s.url; return; }
+  if (s.type === "embed") { vid.pause(); vid.hidden = true; frm.hidden = false; frm.onload = () => { ld.classList.add("off"); updateMusicFloat(); }; frm.src = s.url; updateMusicFloat(); return; }
   frm.hidden = true; frm.removeAttribute("src"); vid.hidden = false;
   vid.onloadedmetadata = () => { if (pos > 0 && isFinite(vid.duration) && pos < vid.duration - 2) vid.currentTime = pos; if (play) vid.play().catch(() => { pb.innerHTML = ico("play", 18) + " Tap to play"; pb.hidden = false; ld.classList.add("off"); }); };
   if (s.type === "hls" && !vid.canPlayType("application/vnd.apple.mpegurl") && window.Hls?.isSupported()) {
@@ -478,7 +486,8 @@ function onFail() { if (!cur || !(vid.getAttribute("src") || hls)) return;
   if (cur.k === "audio" && musicPlaybackMode === "audio" && !cur.audioFallback && cur.media) { cur.audioFallback = true; const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; if (id) { st.textContent = "Direct audio is unavailable here; switching to YouTube playback…"; setSource({ url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin), type: "embed" }, 0, true); return; } }
   if (lastS && lastS.type === "file" && !lastS.triedHls && window.Hls?.isSupported() && /m3u8|manifest|playlist/i.test(lastS.url)) { lastS.triedHls = true; setSource({ url: lastS.url, type: "hls" }, 0, true); return; } if (++fails > 3) { ld.classList.add("off"); st.textContent = "Playback keeps failing (" + mediaErr() + "). Try another quality or title."; return; } if (fails >= 2 && lastS?.provider) (cur.skip ||= []).push(lastS.provider); refresh(); }
 vid.addEventListener("error", onFail);
-vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); pb.hidden = true; st.textContent = ""; });
+vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); pb.hidden = true; st.textContent = ""; updateMusicFloat(); });
+vid.addEventListener("pause", updateMusicFloat);
 vid.addEventListener("waiting", () => ld.classList.remove("off"));
 vid.addEventListener("canplay", () => ld.classList.add("off"));
 vid.addEventListener("timeupdate", () => { if (!resumable() || Date.now() - lastSave < 5000) return; lastSave = Date.now(); saveProg(); });
@@ -510,6 +519,7 @@ musicDownload.onclick = async () => {
     const requested = musicFormat.value === "original" ? (cur.source ? "original" : "webm") : musicFormat.value;
     if (requested === "original" && cur.source && !/youtube\.com|youtu\.be/i.test(cur.source)) d = { url: cur.source, format: mediaType(cur.source) === "hls" ? "m3u8" : "file", filename: `${cur.title || "track"}` };
     else d = await api("/api/music-download", { videoId: cur.id, format: requested === "original" ? "webm" : requested });
+    if (d.downloadable === false) { st.textContent = d.note || "This provider URL cannot be downloaded safely by this browser."; toast("Download unavailable for this provider URL"); return; }
     musicProgress.value = 100; st.textContent = d.note || `Ready: ${String(d.format || "file").toUpperCase()}. Starting download…`;
     const a = document.createElement("a"); a.href = d.url; a.download = d.filename || `${cur.title || "track"}.${d.format || "bin"}`; a.target = "_blank"; a.rel = "noopener"; a.click();
     toast(`Download ready · ${String(d.format || "file").toUpperCase()}`);
@@ -518,21 +528,22 @@ musicDownload.onclick = async () => {
 };
 musicMode.onchange = () => { musicPlaybackMode = musicMode.value; localStorage.setItem("anv:music-mode", musicPlaybackMode); if (cur?.k === "audio") { cur.audioFallback = false; cur.source = musicPlaybackMode === "video" ? "" : cur.source; refresh(0); } };
 musicCollapse.onclick = () => { pl.classList.toggle("compact"); musicCollapse.textContent = pl.classList.contains("compact") ? "Expand" : "Compact"; };
+musicFloat.onclick = () => { if (!cur?.k || cur.k !== "audio") return; if (!pl.open) showD(pl, false); pl.classList.remove("compact"); musicCollapse.textContent = "Compact"; };
 function syncMediaSession() {
   if (!cur || cur.k !== "audio" || !("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({ title: cur.title || "ANONYVERSE Music", artist: cur.artist || "", album: "ANONYVERSE Music", artwork: cur.poster ? [{ src: cur.poster }] : [] });
   for (const [action, handler] of Object.entries({ play: () => vid.play().catch(() => refresh()), pause: () => vid.pause(), nexttrack: () => { const queue = MQ.all(); const n = queue.shift(); if (n) { MQ.set(queue); openPlayer(n); } }, previoustrack: () => { vid.currentTime = 0; } })) try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
 }
 $("#pip").onclick = () => document.pictureInPictureEnabled && !vid.hidden && vid.requestPictureInPicture().catch(() => {});
-const closePlayer = () => pl.close();
+const closePlayer = () => { if (cur?.k === "audio") { pl.classList.add("compact"); musicCollapse.textContent = "Expand"; updateMusicFloat(); return; } pl.close(); };
 $("#pclose").onclick = closePlayer; pl.addEventListener("click", (e) => { if (e.target === pl) closePlayer(); });
-pl.addEventListener("close", () => { clearTimeout(nextT); clearTimeout(stallT); if (cur && vid.currentTime > 5) saveProg(); cur = null; pl.classList.remove("music-mode", "compact"); musicCtl.hidden = true; musicCollapse.hidden = true; clean(); vid.pause(); vid.removeAttribute("src"); vid.load(); frm.removeAttribute("src"); frm.hidden = true; vid.hidden = false; });
+pl.addEventListener("close", () => { clearTimeout(nextT); clearTimeout(stallT); if (cur && vid.currentTime > 5) saveProg(); cur = null; pl.classList.remove("music-mode", "compact"); musicCtl.hidden = true; musicCollapse.hidden = true; musicFloat.hidden = true; clean(); vid.pause(); vid.removeAttribute("src"); vid.load(); frm.removeAttribute("src"); frm.hidden = true; vid.hidden = false; });
 
 /* ---------- Extras: back button, footer, offline, install ---------- */
 let skipBack = 0, ignorePop = 0; // the phone Back button closes the player/details first
 function showD(d, modal = true) { if (!d.open) { modal ? d.showModal() : d.show(); history.pushState({ d: 1 }, ""); } }
 [dlg, pl].forEach((d) => d.addEventListener("close", () => { if (skipBack > 0) { skipBack--; return; } ignorePop++; history.back(); }));
-addEventListener("popstate", () => { if (ignorePop > 0) { ignorePop--; return; } if (pl.open) { skipBack++; pl.close(); } else if (dlg.open) { skipBack++; dlg.close(); } });
+addEventListener("popstate", () => { if (ignorePop > 0) { ignorePop--; return; } if (pl.open) { if (cur?.k === "audio") { pl.classList.add("compact"); musicCollapse.textContent = "Expand"; updateMusicFloat(); } else { skipBack++; pl.close(); } } else if (dlg.open) { skipBack++; dlg.close(); } });
 $("#pxx").innerHTML = ico("x", 20); $("#pxx").onclick = closePlayer;
 $("#foot").innerHTML = `<span>© ${new Date().getFullYear()} ANONYVERSE</span><a href="/docs">Docs</a><a href="https://t.me/ANONYMIKEY" target="_blank" rel="noopener">${TG(16)} Developer</a><a href="https://t.me/anonymiketech1" target="_blank" rel="noopener">${TG(16)} Channel</a><a href="https://www.anonymiketech.space/" target="_blank" rel="noopener">${ico("globe", 16)} anonymiketech.space</a>`;
 addEventListener("online", () => toast("Back online")); addEventListener("offline", () => toast("You’re offline"));
