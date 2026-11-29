@@ -56,6 +56,9 @@ test("XCasper sports payloads flatten nested matches and preserve live metadata"
   const it = normSport(list[0]);
   assert.equal(it.title, "Arsenal vs City"); assert.equal(it.live, true); assert.equal(it.homeArt, "https://img.example/a.png"); assert.equal(it.media, "/api/live/stream?matchId=x-m1");
 });
+test("XCasper MatchIng remains live when statusLive says UnLive", () => {
+  assert.equal(normSport({ id: "x-m2", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng", statusLive: "UnLive" }).live, true);
+});
 test("music browse normalizes Dave Tech YouTube results as playable audio cards", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (u) => String(u).includes("obitotechapis")

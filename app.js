@@ -123,7 +123,7 @@ const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie
 const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
 function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
-  c.append(art(it));
+  if (it.k === "sport") { const a = document.createElement("div"); a.className = "sport-art"; a.innerHTML = `${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>VS</span>${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}`; c.append(a); } else c.append(art(it));
   if (it.k === "sport") { const s = document.createElement("div"); s.className = "sport-score"; s.innerHTML = `<b>${esc(sportScore(it) || "VS")}</b><small>${esc(it.live ? "LIVE NOW" : it.status || "Scheduled")}</small>`; c.append(s); }
   const pl = document.createElement("div"); pl.className = "play"; pl.innerHTML = `<span>${ico("play", 22)}</span>`; c.append(pl);
   if (it.k === "ch1" || it.k === "ch2" || it.live || (it.k === "sport" && /live|progress|ongoing|play/i.test(it.status))) { const l = document.createElement("span"); l.className = "live"; l.textContent = "LIVE"; c.append(l); }
@@ -205,17 +205,19 @@ function startHero(hero, list) {
 }
 function addLiveSportsTicker(root) {
   const s = document.createElement("section"); s.className = "live-ticker"; s.setAttribute("aria-label", "Live sports now");
-  s.innerHTML = `<div class="live-ticker-head"><div><span class="live-pulse">LIVE</span><h3>Sports happening now</h3></div><a href="#sports" class="chip">View all sports</a></div><div class="live-ticker-track"><span class="msg">Checking live scores…</span></div>`;
-  const track = s.querySelector(".live-ticker-track"); root.append(s);
-  getBrowse({ s: "sports-live" }).then((d) => {
-    const items = (d.items || []).filter((x) => x.live).slice(0, 12);
-    if (!items.length) { s.remove(); return; }
-    track.innerHTML = "";
-    items.forEach((it) => {
-      const b = document.createElement("button"); b.className = "live-ticker-match"; b.type = "button"; b.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span><b>${esc(it.title)}</b><small>${esc(it.sub || it.sportType || "Live sports")} · ${esc(sportScore(it) || it.status || "Live")}</small></span>`; b.onclick = () => openSportDetail(it); track.append(b);
-    });
+  s.innerHTML = `<div class="live-ticker-head"><div><span class="live-pulse">LIVE</span><h3>Sports happening now</h3></div><div class="live-ticker-actions"><a href="#sports" class="chip">View all sports</a><button class="live-ticker-close" type="button" aria-label="Dismiss live sports banner" title="Dismiss">×</button></div></div><div class="live-ticker-track"><span class="msg">Checking live scores…</span></div>`;
+  const track = s.querySelector(".live-ticker-track"), dismissed = new Set(lsGet("anv:live-ticker-dismissed", [])); let shown = new Set(), ready = false;
+  const paint = (d) => {
+    const items = (d.items || []).filter((x) => x.live), fresh = items.filter((x) => !dismissed.has(x.id));
+    if (!fresh.length) { if (!ready) s.hidden = true; return; }
+    ready = true; shown = new Set(fresh.map((x) => x.id)); s.hidden = false; track.innerHTML = "";
+    fresh.slice(0, 12).forEach((it) => { const b = document.createElement("button"); b.className = "live-ticker-match"; b.type = "button"; b.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span><b>${esc(it.title)}</b><small>${esc(it.sub || it.sportType || "Live sports")} · ${esc(sportScore(it) || it.status || "Live")}</small></span>`; b.onclick = () => openSportDetail(it); track.append(b); });
     autoScroll(track, 1);
-  }).catch(() => s.remove());
+  };
+  s.querySelector(".live-ticker-close").onclick = () => { shown.forEach((id) => dismissed.add(id)); lsSet("anv:live-ticker-dismissed", [...dismissed].slice(-100)); s.hidden = true; };
+  root.append(s);
+  const poll = () => { if (!root.isConnected) return; getBrowse({ s: "sports-live" }).then(paint).catch(() => {}); };
+  poll(); const timer = setInterval(poll, 30000); s.addEventListener("DOMNodeRemoved", () => clearInterval(timer), { once: true });
 }
 function viewHome(root) {
   root.innerHTML = `<section class="hero" id="hero" aria-roledescription="carousel" aria-label="Latest releases"><div class="dsk" style="margin:2rem;width:50%"></div></section>`;
@@ -256,7 +258,7 @@ const VIEWS = {
   series: { t: "Shows", tabs: [["Popular", { s: "popular-series" }], ["Latest", { s: "latest-series" }]], chips: ["categories", "category", "Categories"], paged: 1 },
   anime: { t: "Anime", tabs: ["One Piece", "Naruto", "Bleach", "Jujutsu Kaisen", "Demon Slayer", "Attack on Titan", "Dragon Ball", "Black Clover", "Solo Leveling"].map((n) => [n, { anime: n }]) },
   live: { t: "Live TV", tabs: [["Kenya", { s: "tv-ke" }]], chips: ["countries", "country", "More countries"] },
-  sports: { t: "Live Sports", tabs: [["Live now", { s: "sports-live" }], ["Today", { s: "sports-today" }], ["Replays", { s: "sports-replays" }]] },
+  sports: { t: "Live Sports", tabs: [["Live now", { s: "sports-live" }], ["Upcoming", { s: "sports-today" }], ["Replays", { s: "sports-replays" }]] },
   music: { t: "Music", tabs: [["Tems", { s: "music-search", q: "Tems" }], ["Afrobeats", { s: "music-search", q: "Afrobeats" }], ["Amapiano", { s: "music-search", q: "Amapiano" }]] },
 };
 function viewMusic(root) {
@@ -291,7 +293,7 @@ function viewGrid(name, root) {
     try {
       const d = await api("/api/browse", p); if (my !== busy) return; if (reset) gd.innerHTML = "";
       gd.classList.toggle("land", ["sport", "ch1", "ch2"].includes(d.kind));
-      const source = name === "sports" && p.s === "sports-live" ? d.items.filter((i) => i.live) : d.items;
+      const source = name === "sports" && p.s === "sports-live" ? d.items.filter((i) => i.live) : name === "sports" && p.s === "sports-today" ? d.items.filter((i) => !i.live && !/ended|finish|complete/i.test(i.status || "")) : d.items;
       const fresh = source.filter((i) => !seen.has(i.k + i.id)); fresh.forEach((i) => { seen.add(i.k + i.id); gd.append(card(i)); });
       gm.textContent = seen.size ? "" : name === "sports" ? "No matches with streams right now. Check back soon." : "Nothing here yet."; mr.hidden = !(c.paged && fresh.length >= 8);
     } catch (e) { if (my !== busy) return; if (reset) gd.innerHTML = ""; gm.textContent = `Couldn’t load (${e.message}).`; }

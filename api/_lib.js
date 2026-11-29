@@ -92,7 +92,8 @@ export function normSport(x) {
   const awayArt = x.awayLogo ?? awayObj?.logo ?? awayObj?.avatar ?? awayObj?.image;
   const leagueArt = x.leagueItem?.avatar ?? x.leagueItem?.logo;
   const poster = img(x.poster ?? x.cover ?? x.logo ?? x.leagueLogo ?? x.thumbnail ?? x.image ?? leagueArt ?? homeArt ?? awayArt) || findUrl(x, /logo|crest|badge|team|image|thumb/i) || "";
-  const live = /live|living|ongoing|matchin|progress/i.test(`${status} ${x.statusLive || ""}`) && !/ended|finish|notstart|unlive/i.test(`${status} ${x.statusLive || ""}`);
+  const live = (/live|living|ongoing|matchin|progress/i.test(status) && !/ended|finish|notstart|unlive/i.test(status))
+    || (!status && /live|living|ongoing|progress/i.test(String(x.statusLive || "")));
   return {
     k: "sport", id: String(x.matchId ?? x.id ?? ""), homeTeam: home, awayTeam: away,
     title: home && away ? `${home} vs ${away}` : x.title ?? x.name ?? "Match",
