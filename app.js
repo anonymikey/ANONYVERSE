@@ -400,7 +400,7 @@ async function openSportDetail(it) {
   const when = sportWhen(it), score = sportScore(it);
   box.innerHTML = `<div class="sport-detail-head"><div class="sport-crest">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : ""}<b>${esc(it.homeTeam || "Home")}</b></div><div><span class="tag">${esc(it.live ? "LIVE NOW" : it.status || "MATCH")}</span><strong>${esc(score || "VS")}</strong><small>${esc(it.sub || "Sports")}${when ? " · " + esc(when) : ""}</small></div><div class="sport-crest">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : ""}<b>${esc(it.awayTeam || "Away")}</b></div></div><div class="dbody"><div class="actions" id="sportActions"></div><div class="sport-panels" id="sportPanels"><p class="msg">Loading match details…</p></div></div>`;
   showD(dlg); const A = $("#sportActions"), B = $("#sportPanels");
-  const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (it.live ? " Watch live" : " Open stream"); play.disabled = !it.media; play.onclick = () => { dlg.close(); openPlayer(it); }; A.append(play);
+  const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (it.live ? " Watch live" : " Open stream"); play.disabled = !it.id || (!it.media && !it.live); play.onclick = () => { dlg.close(); openPlayer(it); }; A.append(play);
   const addPanel = (label, payload) => { if (!payload) return; const text = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2); const s = document.createElement("details"); s.open = label === "Match details"; s.innerHTML = `<summary>${esc(label)}</summary><pre>${esc(text.slice(0, 12000))}</pre>`; B.append(s); };
   const results = await Promise.allSettled(detailOps.map((op) => api("/api/sports-detail", { op, id: it.id, p: it.p || "", sportType: it.sportType || "football", date: sportDate(it) })));
   if (tok !== dTok || !dlg.open) return; B.innerHTML = "";
@@ -503,7 +503,7 @@ async function fetchPlay() {
   if (cur.k === "sport" && cur.media && /^https?:\/\//i.test(cur.media)) return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" };
   if (cur.k === "audio" && musicPlaybackMode === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
   if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
-  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "sport") { p.sportType = cur.sportType || "football"; p.date = sportDate(cur); } if (cur.k === "title") p.resolution = $("#res").value;
+  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "sport") { p.live = cur.live ? "1" : ""; p.sportType = cur.sportType || "football"; p.date = sportDate(cur); } if (cur.k === "title") p.resolution = $("#res").value;
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
   return api("/api/play", p);
 }

@@ -18,7 +18,7 @@ export const OPS = {
   "sports-leagues": O("sports", "chips"), "sports-match-detail": O("sports", "raw", "id"), "sports-match-stats": O("sports", "raw", "id"),
   "sports-match-events": O("sports", "raw", "id"), "sports-match-lineup": O("sports", "raw", "id"), "sports-match-head2head": O("sports", "raw", "id"),
   "sports-match-flow": O("sports", "raw", "id"), "sports-standings": O("sports", "raw", "id"), "sports-highlights": O("sports", "raw", "id"),
-  "sports-news": O("sports", "raw", "page"), "sports-stream": O("sports", "raw", "id, sportType, date"),
+  "sports-news": O("sports", "raw", "page"), "sports-stream": O("sports", "raw", "id, sportType, date"), "sports-live-stream": O("sports", "raw", "id"),
   "sports-live-schedule": O("sports", "raw", "date"), "sports-live-leagues": O("sports", "chips"), "sports-live-resource": O("sports", "raw", "url"),
   "sports-mobile-leagues": O("sports", "chips"), "sports-mobile-matches": O("sports", "sport", "date"), "sports-mobile-sub-list": O("sports", "raw", "id"),
   "sports-mobile-range": O("sports", "sport", "date"), "sports-mobile-standings": O("sports", "raw", "id"), "sports-mobile-match-detail": O("sports", "raw", "id"),
@@ -73,7 +73,7 @@ export const XCASPER = {
     "sports-match-events": "/api/sportz/match/events?matchId={id}", "sports-match-lineup": "/api/sportz/match/lineup?matchId={id}",
     "sports-match-head2head": "/api/sportz/match/head-to-head?matchId={id}", "sports-match-flow": "/api/sportz/match/flow?matchId={id}",
     "sports-standings": "/api/sportz/league/standings?leagueId={id}", "sports-highlights": "/api/sportz/highlights?matchId={id}",
-    "sports-news": "/api/sportz/news?page={page}", "sports-stream": "/api/live/stream?matchId={id}&sportType={sportType}&date={date}",
+    "sports-news": "/api/sportz/news?page={page}", "sports-stream": "/api/live/stream?matchId={id}&sportType={sportType}&date={date}", "sports-live-stream": "/api/live/stream?matchId={id}&tab=live",
     "sports-live-schedule": "/api/live/schedule?date={date}", "sports-live-leagues": "/api/live/leagues", "sports-live-resource": "/api/live/resource?url={url}",
     "sports-mobile-leagues": "/api/live/mobile/leagues", "sports-mobile-matches": "/api/live/mobile/matches?date={date}", "sports-mobile-sub-list": "/api/live/mobile/matches/sub-list?matchId={id}",
     "sports-mobile-range": "/api/live/mobile/matches/range?date={date}", "sports-mobile-standings": "/api/live/mobile/standings?leagueId={id}", "sports-mobile-match-detail": "/api/live/mobile/match-detail?matchId={id}",
@@ -117,7 +117,7 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   if (!res.ok) { const d = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160); throw new HttpError(res.status, `${p.id} ${res.status}${d ? ": " + d : ""}`); }
   if (raw) return { status: res.status };
   const body = await res.text();
-  if (op === "sports-stream" && /^\s*#EXTM3U/i.test(body)) return { url: url.toString(), type: "hls" };
+  if (["sports-stream", "sports-live-stream"].includes(op) && /^\s*#EXTM3U/i.test(body)) return { url: url.toString(), type: "hls" };
   let data; try { data = JSON.parse(body); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
   if (p.check && data?.[p.check] !== true) throw new HttpError(502, `${p.id}: provider returned an unsuccessful response`);
   return data;

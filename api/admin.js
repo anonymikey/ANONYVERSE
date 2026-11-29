@@ -38,7 +38,7 @@ function endpoints(j) {
   walk(j, 0, ""); return out;
 }
 
-const STREAM_OPS = ["stream", "anime-stream", "tv1-stream", "tv2-stream", "sports-stream"];
+const STREAM_OPS = ["stream", "anime-stream", "tv1-stream", "tv2-stream", "sports-stream", "sports-live-stream"];
 // Fetches the first KB of a playback URL the way a browser would, and explains what came back.
 async function probeUrl(first, site) {
   let url = first;
@@ -132,7 +132,7 @@ async function handle(request) {
     }
     if (a === "probe" && post) {
       const cfg = await loadConfig(true), p = cfg.providers[body.provider];
-      if (!p || !STREAM_OPS.includes(body.op)) return no({ error: "Pick a provider and a stream operation (stream, anime-stream, tv1-stream, tv2-stream or sports-stream)." }, 400);
+      if (!p || !STREAM_OPS.includes(body.op)) return no({ error: "Pick a provider and a stream operation (stream, anime-stream, tv1-stream, tv2-stream, sports-stream or sports-live-stream)." }, 400);
       const vars = { ...PV, ...(body.vars || {}) }, site = (process.env.SITE_URL || new URL(request.url).origin).replace(/\/$/, "");
       try {
         const d = await callProvider(p, body.op, vars, request, 10000);

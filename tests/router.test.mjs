@@ -134,6 +134,20 @@ test("XCasper sports stream playlists are returned as HLS sources", async () => 
   assert.equal(d.type, "hls"); assert.match(d.url, /\/api\/live\/stream\?matchId=m1/);
   globalThis.fetch = original;
 });
+test("XCasper live sports playback uses the tab=live stream contract", async () => {
+  const original = globalThis.fetch; let requested;
+  globalThis.fetch = async (u) => { requested = String(u); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200 }); };
+  const d = await callProvider(XCASPER, "sports-live-stream", { id: "m-live" }, new Request("https://anonyverse.com/"));
+  assert.equal(d.type, "hls"); assert.match(requested, /\/api\/live\/stream\?matchId=m-live&tab=live$/);
+  globalThis.fetch = original;
+});
+test("sports playback route selects live stream mode for live matches", async () => {
+  const original = globalThis.fetch; let requested = "";
+  globalThis.fetch = async (u) => { requested = String(u); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
+  const r = await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-live&p=xcasper&live=1"));
+  assert.equal(r.status, 200); assert.match(requested, /\/api\/live\/stream\?matchId=m-live&tab=live$/);
+  globalThis.fetch = original;
+});
 test("sports playback converts match timestamps to XCasper schedule dates", async () => {
   const original = globalThis.fetch; const urls = [];
   globalThis.fetch = async (u) => { urls.push(String(u)); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };

@@ -32,7 +32,7 @@ async function verifyStream(url, type) {
 // the next provider is asked to find the same title (exact match) and play it.
 export async function GET(request) {
   if (limited(request, 60)) return json({ error: "Too many requests. Please slow down a little." }, 429);
-  const p = new URL(request.url).searchParams, k = p.get("k"), id = p.get("id") || "", [domain, op] = KIND[k] || [];
+  const p = new URL(request.url).searchParams, k = p.get("k"), id = p.get("id") || "", domain = KIND[k]?.[0], op = k === "sport" && p.get("live") === "1" ? "sports-live-stream" : KIND[k]?.[1];
   if (!op) return json({ error: "Unknown kind" }, 400);
   if (!/^[\w-]{1,64}$/.test(id)) return json({ error: "Invalid id" }, 400);
   const pref = p.get("p") || "framex", title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4);
