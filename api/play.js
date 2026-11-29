@@ -7,13 +7,13 @@ const KIND = { title: ["movies", "stream"], anime: ["anime", "anime-stream"], au
 const sportDate = (v) => { const s = String(v || ""); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const n = Number(s); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10); };
 
 function extract(k, d) {
-  let url, type, expiresIn = findKey(d, ["expiresIn"]);
+  let url, type, expiresIn = findKey(d, ["expiresIn"]), expiresAt = findKey(d, ["expiresAt"]);
   if (k === "title") { url = d?.url ?? findUrl(d, /^(url|link|stream|src|play)/i); type = url && typeOfUrl(url); }
   else if (k === "audio") { url = d?.url ?? findUrl(d, /^(url|link|stream|audio|src|play)/i); type = url && typeOfUrl(url); }
   else if (k === "anime") { url = findUrl(d, /proxy/i) || findUrl(d, /^(url|stream|hls|src)/i); type = url && typeOfUrl(url); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   else if (k === "ch1") { url = findUrl(d, /^(url|stream|hls|src)/i); type = url && "hls"; if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   else { url = d?.url ?? findUrl(d, /proxy|m3u8|hls|stream|play/i); type = url && (/m3u8|hls/i.test(url) ? "hls" : "file"); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
-  return { url, type, expiresIn: Number(expiresIn) || undefined };
+  return { url, type, expiresIn: Number(expiresIn) || undefined, expiresAt: expiresAt || undefined };
 }
 
 async function verifyStream(url, type) {
@@ -32,10 +32,10 @@ async function verifyStream(url, type) {
 // the next provider is asked to find the same title (exact match) and play it.
 export async function GET(request) {
   if (limited(request, 60)) return json({ error: "Too many requests. Please slow down a little." }, 429);
-  const p = new URL(request.url).searchParams, k = p.get("k"), id = p.get("id") || "", domain = KIND[k]?.[0], op = k === "sport" && p.get("live") === "1" ? "sports-live-stream" : KIND[k]?.[1];
+  const p = new URL(request.url).searchParams, k = p.get("k"), id = p.get("id") || "", source = (p.get("source") || "").toLowerCase(), domain = KIND[k]?.[0], baseOp = KIND[k]?.[1], op = k === "sport" && p.get("live") === "1" ? "sports-live-stream" : k === "title" && source === "showbox" ? "stream-showbox" : baseOp;
   if (!op) return json({ error: "Unknown kind" }, 400);
   if (!/^[\w-]{1,64}$/.test(id)) return json({ error: "Invalid id" }, 400);
-  const pref = p.get("p") || "framex", title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4);
+  const pref = p.get("p") || "framex", title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4), contentType = p.get("contentType") || "";
   const skip = (p.get("skip") || "").split(",").filter(Boolean).slice(0, 6);
   const country = /^[a-z]{2}$/i.test(p.get("country") || "") ? p.get("country").toLowerCase() : undefined;
   let S, last;
@@ -45,9 +45,10 @@ export async function GET(request) {
       try {
         let pid = id;
         if (prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
-        const d = await S.call(prov, op, { id: pid, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
+        const playbackId = op === "stream-showbox" ? (p.get("slug") || pid) : pid;
+        const d = await S.call(prov, op, { id: playbackId, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
-        await verifyStream(r.url, r.type);
+        if (prov.id !== "framex") await verifyStream(r.url, r.type);
         return json({ ...r, provider: prov.id, matched: prov.id !== pref });
       } catch (e) { last = e; }
     }

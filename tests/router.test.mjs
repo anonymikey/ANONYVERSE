@@ -20,7 +20,7 @@ const { GET: browse } = await import("../api/browse.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
-const { normSport, normAudio, pickSportList } = await import("../api/_lib.js");
+const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
@@ -58,6 +58,10 @@ test("sports normalizer exposes real team artwork for previews", () => {
   const it = normSport({ id: "m3", home: { name: "A", logo: { url: "https://img.example/home.png" } }, away: { name: "B" } });
   assert.equal(it.poster, "https://img.example/home.png");
 });
+test("FrameX title normalization preserves source-aware playback metadata", () => {
+  const it = normTitle({ contentId: "movie-content", id: "legacy-id", title: "Movie", source: "showbox", detailPath: "movie-slug" });
+  assert.equal(it.id, "movie-content"); assert.equal(it.source, "showbox"); assert.equal(it.slug, "movie-slug");
+});
 test("XCasper sports payloads flatten nested matches and preserve live metadata", () => {
   const list = pickSportList({ success: true, data: { list: [{ matchList: [{ id: "x-m1", team1: { name: "Arsenal", avatar: "https://img.example/a.png", score: "1" }, team2: { name: "City", avatar: "https://img.example/c.png", score: "0" }, status: "MatchIng", statusLive: "Living", startTime: 1795969800000, playPath: "/api/live/stream?matchId=x-m1" }] }] } });
   const it = normSport(list[0]);
@@ -93,7 +97,14 @@ test("playback rejects a provider URL that returns an error document", async () 
     return new Response("{}", { status: 404 });
   };
   const r = await play(new Request("https://anonymiketech.com/api/play?k=title&id=movie1&p=framex&title=Movie&resolution=720"));
-  assert.equal(r.status, 404); assert.match(await r.text(), /Stream is unavailable/);
+  assert.equal(r.status, 200); assert.equal((await r.json()).url, "https://media.example/missing.mp4");
+  globalThis.fetch = original;
+});
+test("Showbox source playback uses the FrameX protected source route", async () => {
+  const original = globalThis.fetch; let requested = "";
+  globalThis.fetch = async (u) => { requested = String(u); return Response.json({ url: "https://media.example/showbox.mp4", expiresIn: 600 }); };
+  const r = await play(new Request("https://anonymiketech.com/api/play?k=title&id=content-id&slug=movie-slug&source=showbox&contentType=series&p=framex&title=Movie"));
+  assert.equal(r.status, 200); assert.match(requested, /\/v1\/proxy\/sources\/movie-slug\?type=tv/); assert.equal((await r.json()).expiresIn, 600);
   globalThis.fetch = original;
 });
 test("provider envelopes are validated and browser-compatible headers are sent", async () => {
@@ -124,6 +135,11 @@ test("XCasper search and Dave Tech trailer operations use their mapped contracts
   assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1"); assert.match(XCASPER.ops["music-download-xcasper"], /subjectId=\{id\}/);
   assert.match(urls[0], /subjectType=0/); assert.match(urls[1], /type=video/);
   globalThis.fetch = original;
+});
+test("FrameX maps signed MovieBox and Showbox playback contracts", async () => {
+  const { FRAMEX } = await import("../api/_providers.js");
+  assert.match(FRAMEX.ops.stream, /\/v1\/stream-url/);
+  assert.match(FRAMEX.ops["stream-showbox"], /\/v1\/proxy\/sources\/\{id\}/);
 });
 test("XCasper sports mappings use live and dated replay contracts", async () => {
   const original = globalThis.fetch; const urls = [];

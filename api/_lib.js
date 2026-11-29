@@ -55,7 +55,7 @@ export function normTitle(x, k = "title") {
   return {
     k, id: String(x.contentId ?? x.subjectId ?? x.id ?? ""), title: x.title ?? x.name ?? "Untitled",
     year: x.year ?? String(x.releaseDate ?? "").slice(0, 4), poster: img(p),
-    type: String(x.type ?? x.subjectType ?? ""), slug: x.slug ?? x.detailPath ?? "",
+    type: String(x.type ?? x.subjectType ?? ""), slug: x.slug ?? x.detailPath ?? x.path ?? "", source: String(x.source ?? ""),
     rating: x.imdbRatingValue ?? x.rating ?? "",
   };
 }

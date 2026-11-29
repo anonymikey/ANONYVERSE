@@ -554,7 +554,7 @@ async function fetchPlay() {
   if (cur.k === "sport" && cur.media && /^https?:\/\//i.test(cur.media)) return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" };
   if (cur.k === "audio" && musicPlaybackMode === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
   if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
-  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "sport") { p.live = cur.live ? "1" : ""; p.sportType = cur.sportType || "football"; p.date = sportDate(cur); } if (cur.k === "title") p.resolution = $("#res").value;
+  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "", source: cur.source || "", slug: cur.slug || "", contentType: cur.type || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "sport") { p.live = cur.live ? "1" : ""; p.sportType = cur.sportType || "football"; p.date = sportDate(cur); } if (cur.k === "title") p.resolution = $("#res").value;
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
   return api("/api/play", p);
 }
