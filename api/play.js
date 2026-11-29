@@ -14,6 +14,18 @@ function extract(k, d) {
   return { url, type, expiresIn: Number(expiresIn) || undefined };
 }
 
+async function verifyStream(url, type) {
+  if (type === "embed") return;
+  let res;
+  try {
+    res = await fetch(url, { headers: { Range: "bytes=0-1", "User-Agent": "Mozilla/5.0 (compatible; ANONYVERSE/1.0)" }, signal: AbortSignal.timeout(7000), redirect: "follow", cache: "no-store" });
+  } catch (e) { throw new HttpError(502, `Stream probe failed: ${e.message}`); }
+  const contentType = res.headers.get("content-type") || "";
+  try { await res.body?.cancel(); } catch {}
+  if (!res.ok) throw new HttpError(res.status, `Stream is unavailable (${res.status})`);
+  if (/json|html|text\/plain/i.test(contentType)) throw new HttpError(502, "Provider returned an error document instead of media");
+}
+
 // Returns only short-lived playback URLs. Keys never leave the server. If the item's own provider is down,
 // the next provider is asked to find the same title (exact match) and play it.
 export async function GET(request) {
@@ -33,6 +45,7 @@ export async function GET(request) {
         if (prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
         const d = await S.call(prov, op, { id: pid, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, audio: p.get("type") === "dub" ? "dub" : "sub", country });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
+        await verifyStream(r.url, r.type);
         return json({ ...r, provider: prov.id, matched: prov.id !== pref });
       } catch (e) { last = e; }
     }

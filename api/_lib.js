@@ -61,12 +61,15 @@ export function normSport(x) {
   const startTime = findKey(x, ["startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? "";
   const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
   const media = typeof x.media === "string" ? x.media : findUrl(x, /proxy|m3u8|hls|stream|media|play/i) || "";
+  const homeArt = x.homeLogo ?? x.homeTeam?.logo ?? x.home?.logo ?? x.teamA?.logo ?? x.homeSide?.logo;
+  const awayArt = x.awayLogo ?? x.awayTeam?.logo ?? x.away?.logo ?? x.teamB?.logo ?? x.awaySide?.logo;
+  const poster = img(x.poster ?? x.cover ?? x.logo ?? x.leagueLogo ?? x.thumbnail ?? x.image ?? homeArt ?? awayArt) || findUrl(x, /logo|crest|badge|team|image|thumb/i) || "";
   return {
     k: "sport", id: String(x.matchId ?? x.id ?? ""),
     title: home && away ? `${home} vs ${away}` : x.title ?? x.name ?? "Match",
     sub: league, status, startTime: String(startTime || ""), endTime: String(endTime || ""),
     score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
-    poster: img(x.poster ?? x.cover ?? x.logo ?? x.leagueLogo ?? findKey(x, ["homeLogo", "logo"])),
+    poster,
     media, type: "sport",
   };
 }

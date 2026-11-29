@@ -40,3 +40,5 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
 ## Routing defaults
 
 FRAMEX remains the first provider for existing movie and playback operations. XCasper is available as a movie catalogue/detail fallback. Dave Tech is available for validated trailer discovery. The admin panel can inspect provider health, mapped operations, raw responses, and routing order.
+
+Playback URLs are probed server-side with a small range request before they are returned to the browser. HTTP error responses and JSON/HTML error documents are rejected, allowing provider failover instead of showing a misleading browser “source not supported” error. Routing dropdown changes remain local until **Save routing** is pressed; built-in provider safeguards are reapplied on every admin save.
