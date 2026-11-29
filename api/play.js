@@ -4,6 +4,7 @@ import { session, findMatch } from "./_router.js";
 const num = (v) => (/^\d{1,4}$/.test(v || "") ? v : undefined);
 const RES = new Set(["360", "480", "720", "1080"]);
 const KIND = { title: ["movies", "stream"], anime: ["anime", "anime-stream"], audio: ["music", "music-stream"], ch1: ["livetv", "tv1-stream"], ch2: ["livetv", "tv2-stream"], sport: ["sports", "sports-stream"] };
+const sportDate = (v) => { const s = String(v || ""); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const n = Number(s); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10); };
 
 function extract(k, d) {
   let url, type, expiresIn = findKey(d, ["expiresIn"]);
@@ -44,7 +45,7 @@ export async function GET(request) {
       try {
         let pid = id;
         if (prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
-        const d = await S.call(prov, op, { id: pid, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: (p.get("date") || "").slice(0, 20) });
+        const d = await S.call(prov, op, { id: pid, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
         await verifyStream(r.url, r.type);
         return json({ ...r, provider: prov.id, matched: prov.id !== pref });

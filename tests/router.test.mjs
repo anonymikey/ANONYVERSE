@@ -131,6 +131,13 @@ test("XCasper sports stream playlists are returned as HLS sources", async () => 
   assert.equal(d.type, "hls"); assert.match(d.url, /\/api\/live\/stream\?matchId=m1/);
   globalThis.fetch = original;
 });
+test("sports playback converts match timestamps to XCasper schedule dates", async () => {
+  const original = globalThis.fetch; const urls = [];
+  globalThis.fetch = async (u) => { urls.push(String(u)); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
+  const r = await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m1&p=xcasper&sportType=football&date=1795969800000"));
+  assert.equal(r.status, 200); assert.match(urls[0], /date=2026-11-29/); assert.match(urls[0], /sportType=football/);
+  globalThis.fetch = original;
+});
 test("admin saves keep XCasper playback guarded", async () => {
   await saveConfig({
     providers: {

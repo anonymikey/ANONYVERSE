@@ -116,6 +116,7 @@ const art = (it, cls = "art") => {
   if (!it.poster) return ph();
   const i = new Image(); i.className = cls; i.loading = "lazy"; i.alt = ""; i.referrerPolicy = "no-referrer"; i.src = it.poster; i.onerror = () => i.replaceWith(ph()); return i;
 };
+const sportDate = (it) => { const n = Number(it?.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10); };
 const sportWhen = (it) => { const n = Number(it.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
 const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.live ? "Live now" : it.status, sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
@@ -384,7 +385,7 @@ async function openSportDetail(it) {
   showD(dlg); const A = $("#sportActions"), B = $("#sportPanels");
   const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (it.live ? " Watch live" : " Open stream"); play.disabled = !it.media; play.onclick = () => { dlg.close(); openPlayer(it); }; A.append(play);
   const addPanel = (label, payload) => { if (!payload) return; const text = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2); const s = document.createElement("details"); s.open = label === "Match details"; s.innerHTML = `<summary>${esc(label)}</summary><pre>${esc(text.slice(0, 12000))}</pre>`; B.append(s); };
-  const results = await Promise.allSettled(detailOps.map((op) => api("/api/sports-detail", { op, id: it.id, p: it.p || "", sportType: it.sportType || "football", date: it.startTime || "" })));
+  const results = await Promise.allSettled(detailOps.map((op) => api("/api/sports-detail", { op, id: it.id, p: it.p || "", sportType: it.sportType || "football", date: sportDate(it) })));
   if (tok !== dTok || !dlg.open) return; B.innerHTML = "";
   results.forEach((r, i) => { if (r.status === "fulfilled") addPanel(["Match details", "Statistics", "Events timeline", "Lineup", "Head-to-head", "Match flow"][i], r.value.data); });
   if (!B.children.length) B.innerHTML = `<p class="msg">Detailed match data is not available from the current provider.</p>`;
@@ -484,7 +485,7 @@ async function fetchPlay() {
   if (cur.k === "sport" && cur.media && /^https?:\/\//i.test(cur.media)) return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" };
   if (cur.k === "audio" && musicPlaybackMode === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
   if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
-  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "sport") { p.sportType = cur.sportType || "football"; p.date = cur.startTime || ""; } if (cur.k === "title") p.resolution = $("#res").value;
+  const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "sport") { p.sportType = cur.sportType || "football"; p.date = sportDate(cur); } if (cur.k === "title") p.resolution = $("#res").value;
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
   return api("/api/play", p);
 }
