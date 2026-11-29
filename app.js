@@ -203,6 +203,20 @@ function startHero(hero, list) {
   hero.addEventListener("pointerdown", (e) => (x0 = e.clientX));
   hero.addEventListener("pointerup", (e) => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 50) go(idx + (dx < 0 ? 1 : -1)); });
 }
+function addLiveSportsTicker(root) {
+  const s = document.createElement("section"); s.className = "live-ticker"; s.setAttribute("aria-label", "Live sports now");
+  s.innerHTML = `<div class="live-ticker-head"><div><span class="live-pulse">LIVE</span><h3>Sports happening now</h3></div><a href="#sports" class="chip">View all sports</a></div><div class="live-ticker-track"><span class="msg">Checking live scores…</span></div>`;
+  const track = s.querySelector(".live-ticker-track"); root.append(s);
+  getBrowse({ s: "sports-live" }).then((d) => {
+    const items = (d.items || []).filter((x) => x.live).slice(0, 12);
+    if (!items.length) { s.remove(); return; }
+    track.innerHTML = "";
+    items.forEach((it) => {
+      const b = document.createElement("button"); b.className = "live-ticker-match"; b.type = "button"; b.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span><b>${esc(it.title)}</b><small>${esc(it.sub || it.sportType || "Live sports")} · ${esc(sportScore(it) || it.status || "Live")}</small></span>`; b.onclick = () => openSportDetail(it); track.append(b);
+    });
+    autoScroll(track, 1);
+  }).catch(() => s.remove());
+}
 function viewHome(root) {
   root.innerHTML = `<section class="hero" id="hero" aria-roledescription="carousel" aria-label="Latest releases"><div class="dsk" style="margin:2rem;width:50%"></div></section>`;
   const hero = $("#hero");
@@ -214,6 +228,7 @@ function viewHome(root) {
     if (!list.length) { hero.remove(); return; }
     startHero(hero, list);
   }).finally(hideSplash);
+  addLiveSportsTicker(root);
   const add = (...a) => root.append(mkRow(...a));
   const cw = CW.all().map((x) => ({ k: x.k, id: x.id, p: x.p, title: x.title, poster: x.poster, type: x.type, year: x.year, slug: x.slug, pct: x.dur ? Math.min(100, (x.pos / x.dur) * 100) : 0, resume: { se: x.se, ep: x.ep, max: x.max, label: x.label, type: x.audio } }));
   if (cw.length) add("Continue watching", null, { items: cw });
