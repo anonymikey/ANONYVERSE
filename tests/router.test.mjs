@@ -106,7 +106,7 @@ test("XCasper search and Dave Tech trailer operations use their mapped contracts
   const req = new Request("https://anonymiketech.com/");
   const x = await callProvider(XCASPER, "search", { q: "Avatar", page: 1 }, req);
   const d = await callProvider(DAVETECH, "trailer-search", { q: "Avatar" }, req);
-  assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1");
+  assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1"); assert.match(XCASPER.ops["music-download-xcasper"], /subjectId=\{id\}/);
   assert.match(urls[0], /subjectType=0/); assert.match(urls[1], /type=video/);
   globalThis.fetch = original;
 });

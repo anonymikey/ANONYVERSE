@@ -17,7 +17,7 @@ export const OPS = {
   "sports-live": O("sports", "sport"), "sports-today": O("sports", "sport"), "sports-replays": O("sports", "sport"),
   "trailer-search": O("movies", "raw", "q"),
   "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
-  "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"),
+  "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"), "music-download-xcasper": O("music", "raw", "id"),
 };
 
 export const FRAMEX = {
@@ -52,7 +52,7 @@ export const XCASPER = {
   ops: {
     trending: "/api/trending?page={page}&perPage=40", "popular-movies": "/api/hot",
     "popular-series": "/api/trending?page={page}&perPage=40", search: "/api/search?keyword={q}&page={page}&perPage=40&subjectType=0",
-    detail: "/api/detail?subjectId={id}", "music-search": "/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6",
+    detail: "/api/detail?subjectId={id}", "music-search": "/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6", "music-download-xcasper": "/api/music/download?subjectId={id}&subjectType=6",
   },
 };
 
