@@ -19,6 +19,7 @@ await kv([["SET", "anv:cfg", JSON.stringify({
 const { GET: browse } = await import("../api/browse.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
+const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, pickSportList } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
@@ -34,6 +35,12 @@ test("a 403 from the first provider fails over", async () => {
   assert.equal(r.provider, "backup"); assert.equal(r.items[0].title, "Backup Movie");
 });
 test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
+test("sports detail route allows page-only news and league standings IDs", async () => {
+  const news = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-news&page=1"));
+  const table = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-league-standings&id=league-1"));
+  assert.notEqual(news.status, 400); assert.notEqual(table.status, 400);
+  assert.equal((await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=not-a-sport"))).status, 400);
+});
 test("sports normalizer preserves match metadata from common provider fields", () => {
   const it = normSport({
     id: "m2", homeTeamName: "Gor Mahia", awayTeamName: "AFC Leopards", leagueName: "FKF Premier League",

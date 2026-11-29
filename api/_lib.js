@@ -97,7 +97,7 @@ export function normSport(x) {
   return {
     k: "sport", id: String(x.matchId ?? x.id ?? ""), homeTeam: home, awayTeam: away,
     title: home && away ? `${home} vs ${away}` : x.title ?? x.name ?? "Match",
-    sub: league, status, live, sportType: String(x.sportType ?? x.type ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
+    sub: league, leagueId: String(x.leagueId ?? x.league?.id ?? x.competition?.id ?? x.tournament?.id ?? ""), status, live, sportType: String(x.sportType ?? x.type ?? ""), playType: String(x.playType ?? ""), timeDesc: String(x.timeDesc ?? ""), round: String(x.round ?? x.matchRound ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
     score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
     poster, homeArt: img(homeArt), awayArt: img(awayArt), leagueArt: img(leagueArt),
     media, type: "sport",
