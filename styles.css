@@ -101,7 +101,7 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(8px)}
 .dhero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,var(--panel),#17171d55)}
 .dhero>img,.dhero>.ph{width:190px;flex:none;border-radius:12px;box-shadow:0 14px 40px #000a;align-self:flex-start;aspect-ratio:2/3;object-fit:cover}
 .dhero h2{margin:.2rem 0 .4rem;font-size:clamp(1.5rem,4vw,2.4rem);line-height:1.1}
-.dbody{padding:0 clamp(1.2rem,4vw,2.2rem) 2rem}
+.dbody{padding:0 clamp(1.2rem,4vw,2.2rem) 2rem}.dbody .trailer{display:block;width:100%;max-height:430px;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;object-fit:contain}
 .dbody h4{margin:1.5rem 0 .7rem;font-size:1.05rem}
 .over{color:#d6d6de;max-width:70ch;margin:.7rem 0}
 .cast{display:flex;gap:1rem;overflow-x:auto;padding-bottom:.6rem;scrollbar-width:thin}

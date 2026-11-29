@@ -3,11 +3,12 @@ import { session, findMatch } from "./_router.js";
 
 const num = (v) => (/^\d{1,4}$/.test(v || "") ? v : undefined);
 const RES = new Set(["360", "480", "720", "1080"]);
-const KIND = { title: ["movies", "stream"], anime: ["anime", "anime-stream"], ch1: ["livetv", "tv1-stream"], ch2: ["livetv", "tv2-stream"] };
+const KIND = { title: ["movies", "stream"], anime: ["anime", "anime-stream"], audio: ["music", "music-stream"], ch1: ["livetv", "tv1-stream"], ch2: ["livetv", "tv2-stream"] };
 
 function extract(k, d) {
   let url, type, expiresIn = findKey(d, ["expiresIn"]);
   if (k === "title") { url = d?.url ?? findUrl(d, /^(url|link|stream|src|play)/i); type = url && typeOfUrl(url); }
+  else if (k === "audio") { url = d?.url ?? findUrl(d, /^(url|link|stream|audio|src|play)/i); type = url && typeOfUrl(url); }
   else if (k === "anime") { url = findUrl(d, /proxy/i) || findUrl(d, /^(url|stream|hls|src)/i); type = url && typeOfUrl(url); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   else if (k === "ch1") { url = findUrl(d, /^(url|stream|hls|src)/i); type = url && "hls"; if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   else { url = findUrl(d, /proxy/i); type = url && "hls"; if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }

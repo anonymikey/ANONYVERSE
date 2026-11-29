@@ -8,7 +8,7 @@ const TOKEN = () => (process.env.ADMIN_TOKEN || "").trim();
 const sig = (exp) => crypto.createHmac("sha256", TOKEN()).update("anv-admin:" + exp).digest("hex");
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const tries = (globalThis.__anvTries ||= new Map());
-const PROBE = { movies: ["trending", "search"], anime: ["anime-search"], livetv: ["tv-ke", "tv-country"], sports: ["sports-live", "sports-today"] };
+const PROBE = { movies: ["trending", "search"], anime: ["anime-search"], livetv: ["tv-ke", "tv-country"], sports: ["sports-live", "sports-today"], music: ["music-search"] };
 const PV = { page: 1, q: "man", country: "ke", id: "1", genre: "action", category: "movies" };
 
 function authed(request) {

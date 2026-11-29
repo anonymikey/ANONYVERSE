@@ -21,8 +21,11 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
   - `popular-series`: `/api/trending?page={page}&perPage=40`
   - `search`: `/api/search?keyword={q}&page={page}&perPage=40&subjectType=0`
   - `detail`: `/api/detail?subjectId={id}`
+  - `music-search`: `/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6`
 - Live verification: search and detail were verified with `Avatar`; the platform router returned XCasper items, including title, year, rating, poster, and cast data.
+- Music verification: `/api/music/search` and `/api/music/detail` returned Music metadata and artwork for `Tems`.
 - Playback status: **guarded and disabled**. XCasper `/api/play` and `/api/bff/stream` currently return HTTP 502 with `fetch failed` for the tested movie. The stream operation is intentionally not mapped, so a failed XCasper upstream cannot add latency to FRAMEX playback failover. Re-enable only after the provider returns a playable URL or a verified range-capable stream.
+- XCasper `/api/music/play` and `/api/music/stream` also returned HTTP 502 for the tested item, so direct Music streaming is not mapped.
 
 ## Dave Tech Apis
 
@@ -31,14 +34,16 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
 - Application envelope: `status: true` is required; HTTP 200 alone is not enough
 - Mapped operation:
   - `trailer-search`: `/api/search?q={q}%20trailer&type=video&limit=1`
+  - `music-search`: `/youtube/music/search?q={q}&type=songs&limit=20`
 - Live verification:
   - `/ping` returned `status: true`.
   - `/youtube/music/search?q=Tems&type=songs&limit=1` returned a song result.
   - `/api/search?q=Avatar%20trailer&type=video&limit=1` returned the official YouTube video ID `5PSNL1qE6VY`.
+- Music cards use the returned YouTube video ID in a verified YouTube embed. This avoids presenting an unverified direct audio URL as playable media.
 - Deliberately excluded: downloader/converter routes, scraped Spotify tokens, NSFW, stalker, proxy, and social-download categories.
 
 ## Routing defaults
 
-FRAMEX remains the first provider for existing movie and playback operations. XCasper is available as a movie catalogue/detail fallback. Dave Tech is available for validated trailer discovery. The admin panel can inspect provider health, mapped operations, raw responses, and routing order.
+FRAMEX remains the first provider for existing movie and playback operations. XCasper is available as a movie catalogue/detail and Music-catalogue fallback. Dave Tech is available for validated trailer and Music discovery. Movie/show detail dialogs render a direct HTTPS trailer supplied by XCasper when present; otherwise `/api/trailer` supplies a Dave Tech YouTube embed. The admin panel can inspect provider health, mapped operations, raw responses, and routing order.
 
 Playback URLs are probed server-side with a small range request before they are returned to the browser. HTTP error responses and JSON/HTML error documents are rejected, allowing provider failover instead of showing a misleading browser “source not supported” error. Routing dropdown changes remain local until **Save routing** is pressed; built-in provider safeguards are reapplied on every admin save.

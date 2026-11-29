@@ -14,11 +14,13 @@ function shape(d) {
     return { se, eps };
   }).filter((s) => s.eps.length);
   const g = findKey(d, ["genre", "genres"]), rating = findKey(d, ["imdbRatingValue", "imdbRating", "rating", "score"]);
+  const tr = findKey(d, ["trailer"]), va = tr?.videoAddress || tr, trailerUrl = typeof va?.url === "string" && /^https:\/\//.test(va.url) ? va.url : "";
   return {
     title: findKey(d, ["title", "name"]) ?? "", overview: String(findKey(d, ["description", "overview", "synopsis", "plot", "summary"]) ?? ""),
     year: String(findKey(d, ["releaseDate", "year"]) ?? "").slice(0, 4), rating: rating ? String(rating) : "", runtime: mins(findKey(d, ["duration", "runtime"])),
     genres: (Array.isArray(g) ? g.map((x) => (typeof x === "string" ? x : x.name)) : String(g ?? "").split(/[,/]/)).map((s) => s.trim()).filter(Boolean).slice(0, 6),
     cast: arr(findKey(d, ["staffList", "stars", "cast", "casts", "actors", "staff", "credits"])).map(person).filter((c) => c.name).slice(0, 24), seasons,
+    trailer: trailerUrl ? { url: trailerUrl, poster: img(tr?.cover), duration: va.duration || 0 } : null,
   };
 }
 

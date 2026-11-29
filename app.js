@@ -34,7 +34,7 @@ const ico = (n, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" 
 const TG = (s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>`;
 
 /* ---------- Shell ---------- */
-const NAV = [["home", "Home", "home"], ["movies", "Movies", "film"], ["series", "Shows", "series"], ["anime", "Anime", "anime"], ["live", "Live TV", "live"], ["sports", "Live Sports", "sports"], ["list", "My List", "list"]];
+const NAV = [["home", "Home", "home"], ["movies", "Movies", "film"], ["series", "Shows", "series"], ["anime", "Anime", "anime"], ["live", "Live TV", "live"], ["sports", "Live Sports", "sports"], ["music", "Music", "play"], ["list", "My List", "list"]];
 $("#nav").innerHTML = NAV.map(([id, l, i]) => `<a href="#${id}" data-r="${id}">${ico(i)}<span class="lbl">${l}</span></a>`).join("");
 $("#sfoot").innerHTML = [
   ["/docs", "Documentation", ico("docs")], ["https://t.me/ANONYMIKEY", "Developer on Telegram", TG()],
@@ -92,13 +92,13 @@ const rmBtn = (it) => {
 
 /* ---------- Cards & rows ---------- */
 const isSeriesT = (it) => it.k === "title" && /series|tv|^2$/i.test(it.type || "");
-const isMedia = (it) => it.k === "title" || it.k === "anime";
+const isMedia = (it) => it.k === "title" || it.k === "anime" || it.k === "audio";
 const art = (it, cls = "art") => {
   const ph = () => { const d = document.createElement("div"); d.className = "ph"; d.textContent = it.title; return d; };
   if (!it.poster) return ph();
   const i = new Image(); i.className = cls; i.loading = "lazy"; i.alt = ""; i.referrerPolicy = "no-referrer"; i.src = it.poster; i.onerror = () => i.replaceWith(ph()); return i;
 };
-const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "sport" ? [it.sub, it.status].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
+const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.status].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
 const open = (it) => (isMedia(it) ? openDetail(it) : openPlayer(it));
 function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l"); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
@@ -219,6 +219,7 @@ const VIEWS = {
   anime: { t: "Anime", tabs: ["One Piece", "Naruto", "Bleach", "Jujutsu Kaisen", "Demon Slayer", "Attack on Titan", "Dragon Ball", "Black Clover", "Solo Leveling"].map((n) => [n, { anime: n }]) },
   live: { t: "Live TV", tabs: [["Kenya", { s: "tv-ke" }]], chips: ["countries", "country", "More countries"] },
   sports: { t: "Live Sports", tabs: [["Live now", { s: "sports-live" }], ["Today", { s: "sports-today" }], ["Replays", { s: "sports-replays" }]] },
+  music: { t: "Music", tabs: [["Tems", { s: "music-search", q: "Tems" }], ["Afrobeats", { s: "music-search", q: "Afrobeats" }], ["Amapiano", { s: "music-search", q: "Amapiano" }]] },
 };
 function viewGrid(name, root) {
   const c = VIEWS[name]; let tab = 0, chip = null, page = 1, busy = 0; const seen = new Set();
@@ -324,7 +325,13 @@ async function openDetail(it) {
   box.innerHTML = `<div class="dhero"><div class="ph" style="width:190px">${esc(it.title)}</div><div style="flex:1"><h2>${esc(it.title)}</h2><div class="dsk" style="width:60%"></div><div class="dsk"></div><div class="dsk" style="width:85%"></div></div></div>`;
   showD(dlg); RV.add(it);
   let d = {}; try { d = await api("/api/detail", { k: it.k, id: it.id, slug: it.slug || "", p: it.p || "", title: it.title, year: it.year || "" }); } catch (e) { d = { error: e.message }; }
-  if (tok === dTok && dlg.open) renderDetail(it, d);
+  if (tok === dTok && dlg.open) {
+    renderDetail(it, d);
+    if (!d.trailer?.url) api("/api/trailer", { title: it.title }).then((t) => {
+      if (tok !== dTok || !dlg.open || !t.embed) return;
+      $("#dB")?.insertAdjacentHTML("afterbegin", `<h4>Trailer</h4><iframe class="trailer" src="${esc(t.embed)}" title="${esc(t.title || it.title + " trailer")}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`);
+    }).catch(() => {});
+  }
 }
 function renderDetail(it, d) {
   const seasons = d.seasons || [], series = seasons.length > 0 || isSeriesT(it) || it.k === "anime";
@@ -332,6 +339,7 @@ function renderDetail(it, d) {
   box.innerHTML = `<div class="dhero">${it.poster ? `<img src="${esc(it.poster)}" alt="" referrerpolicy="no-referrer">` : `<div class="ph">${esc(it.title)}</div>`}<div><h2>${esc(d.title || it.title)}</h2><div class="meta">${metas.map((m) => `<span class="pill">${esc(m)}</span>`).join("")}</div>${d.overview ? `<p class="over">${esc(d.overview)}</p>` : d.error ? `<p class="msg">More details aren’t available right now (${esc(d.error)}).</p>` : ""}<div class="actions" id="dA"></div></div></div><div class="dbody" id="dB"></div>`;
   if (it.poster) box.querySelector(".dhero").style.setProperty("--art", cssUrl(it.poster));
   const A = $("#dA"), B = $("#dB");
+  if (d.trailer?.url) B.insertAdjacentHTML("beforeend", `<h4>Trailer</h4><video class="trailer" controls preload="metadata" poster="${esc(d.trailer.poster || it.poster || "")}" src="${esc(d.trailer.url)}"></video>`);
   const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (series ? " Play first episode" : " Play");
   const s0 = seasons[0], e0 = s0?.eps[0];
   play.onclick = () => (series ? (e0 ? playEp(s0, e0) : openPlayer(it, { se: 1, ep: 1 })) : openPlayer(it));
@@ -393,6 +401,7 @@ function openPlayer(it, o = {}) {
 }
 async function fetchPlay() {
   if (cur.k === "sport") { if (!cur.media) throw new Error("No live stream is available for this match yet"); return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" }; }
+  if (cur.k === "audio" && cur.media) return { url: cur.media, type: "embed" };
   const p = { k: cur.k, id: cur.id, p: cur.p || "", title: cur.title, year: cur.year || "" }; if (cur.skip?.length) p.skip = cur.skip.join(","); if (cur.k === "title") p.resolution = $("#res").value;
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
   return api("/api/play", p);

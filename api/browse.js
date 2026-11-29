@@ -1,4 +1,4 @@
-import { json, fail, pickList, normTitle, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
+import { json, fail, pickList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
 import { runList } from "./_router.js";
 import { OPS } from "./_providers.js";
 
@@ -10,7 +10,8 @@ export async function GET(request) {
   const p = new URL(request.url).searchParams;
   const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
   let op, vars = { page };
-  if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
+  if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
+  else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
   else if (slug(p.get("genre"))) { op = "genre"; vars = { genre: p.get("genre"), page }; }
   else if (slug(p.get("category"))) { op = "category"; vars = { category: p.get("category"), page }; }
@@ -23,7 +24,7 @@ export async function GET(request) {
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
       for (const x of pickList(data)) {
-        const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
+        const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
         if (!(it.id || it.slug)) continue;
         const key = String(it.title ?? it.name).toLowerCase() + "|" + (it.year || it.id || it.slug);
         if (seen.has(key)) continue; seen.add(key); items.push({ ...it, p: prov.id });

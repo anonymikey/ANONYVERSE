@@ -18,7 +18,8 @@ await kv([["SET", "anv:cfg", JSON.stringify({
 }})]]);
 const { GET: browse } = await import("../api/browse.js");
 const { GET: play } = await import("../api/play.js");
-const { normSport } = await import("../api/_lib.js");
+const { GET: trailer } = await import("../api/trailer.js");
+const { normSport, normAudio } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
@@ -48,6 +49,23 @@ test("sports normalizer preserves match metadata from common provider fields", (
 test("sports normalizer exposes real team artwork for previews", () => {
   const it = normSport({ id: "m3", home: { name: "A", logo: { url: "https://img.example/home.png" } }, away: { name: "B" } });
   assert.equal(it.poster, "https://img.example/home.png");
+});
+test("music browse normalizes Dave Tech YouTube results as playable audio cards", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (u) => String(u).includes("obitotechapis")
+    ? Response.json({ status: true, result: { results: [{ video_id: "song1", title: "Song One", artist: { name: "Artist" }, thumbnail: "https://img.example/song.jpg" }] } })
+    : Response.json({ success: true, data: { items: [] } });
+  const r = await (await browse(new Request("https://anonymiketech.com/api/browse?s=music-search&q=Tems&page=1"))).json();
+  assert.equal(r.items[0].k, "audio"); assert.equal(r.items[0].media, "https://www.youtube.com/embed/song1?autoplay=1&rel=0");
+  assert.equal(normAudio({ video_id: "song1", title: "Song One" }).id, "song1");
+  globalThis.fetch = original;
+});
+test("trailer endpoint returns a Dave Tech YouTube embed", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ status: true, result: { results: [{ video_id: "trailer1", title: "Movie Trailer", thumbnail: "https://img.example/t.jpg" }] } });
+  const r = await trailer(new Request("https://anonymiketech.com/api/trailer?title=Movie"));
+  assert.equal(r.status, 200); const d = await r.json(); assert.equal(d.videoId, "trailer1"); assert.match(d.embed, /youtube\.com\/embed\/trailer1/);
+  globalThis.fetch = original;
 });
 test("playback rejects a provider URL that returns an error document", async () => {
   const original = globalThis.fetch;

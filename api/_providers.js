@@ -3,7 +3,7 @@ import net from "node:net";
 import { HttpError } from "./_lib.js";
 import { kv } from "./_store.js";
 
-export const DOMAINS = ["movies", "anime", "livetv", "sports"];
+export const DOMAINS = ["movies", "anime", "livetv", "sports", "music"];
 const O = (d, k, v = "") => ({ d, k, v }); // d: section, k: result kind, v: variables a template may use
 export const OPS = {
   trending: O("movies", "title", "page"), "popular-movies": O("movies", "title", "page"), "popular-series": O("movies", "title", "page"),
@@ -16,6 +16,7 @@ export const OPS = {
   "tv1-stream": O("livetv", "raw", "id"), "tv2-stream": O("livetv", "raw", "id, country"),
   "sports-live": O("sports", "sport"), "sports-today": O("sports", "sport"), "sports-replays": O("sports", "sport"),
   "trailer-search": O("movies", "raw", "q"),
+  "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
 };
 
 export const FRAMEX = {
@@ -37,7 +38,10 @@ export const FRAMEX = {
 export const DAVETECH = {
   id: "davetech", name: "Dave Tech Apis", builtin: true, enabled: true, base: "https://obitotechapis.devs.surf", check: "status", health: "/ping",
   auth: { type: "none" },
-  ops: { "trailer-search": "/api/search?q={q}%20trailer&type=video&limit=1" },
+  ops: {
+    "trailer-search": "/api/search?q={q}%20trailer&type=video&limit=1",
+    "music-search": "/youtube/music/search?q={q}&type=songs&limit=20",
+  },
 };
 
 export const XCASPER = {
@@ -46,7 +50,7 @@ export const XCASPER = {
   ops: {
     trending: "/api/trending?page={page}&perPage=40", "popular-movies": "/api/hot",
     "popular-series": "/api/trending?page={page}&perPage=40", search: "/api/search?keyword={q}&page={page}&perPage=40&subjectType=0",
-    detail: "/api/detail?subjectId={id}",
+    detail: "/api/detail?subjectId={id}", "music-search": "/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6",
   },
 };
 

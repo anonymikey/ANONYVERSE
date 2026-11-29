@@ -14,7 +14,7 @@ export const fail = (e) => json({ error: e instanceof HttpError ? e.message : "U
 export function pickList(d, depth = 0) {
   if (Array.isArray(d)) return d;
   if (!d || typeof d !== "object" || depth > 2) return [];
-  for (const k of ["results", "items", "subjects", "subjectList", "movie", "movies", "series", "tv", "list", "channels", "matches", "countries", "data"]) {
+  for (const k of ["results", "items", "subjects", "subjectList", "movie", "movies", "series", "tv", "list", "channels", "matches", "countries", "data", "result"]) {
     const found = pickList(d[k], depth + 1);
     if (found.length) return found;
   }
@@ -42,6 +42,15 @@ export function normTitle(x, k = "title") {
     year: x.year ?? String(x.releaseDate ?? "").slice(0, 4), poster: img(p),
     type: String(x.type ?? x.subjectType ?? ""), slug: x.slug ?? x.detailPath ?? "",
     rating: x.imdbRatingValue ?? x.rating ?? "",
+  };
+}
+export function normAudio(x, provider = "") {
+  const id = String(x.video_id ?? x.videoId ?? x.subjectId ?? x.id ?? "");
+  const poster = img(x.thumbnail ?? x.cover ?? x.image ?? x.poster);
+  return {
+    k: "audio", id, title: x.title ?? x.name ?? "Untitled track", year: String(x.releaseDate ?? x.year ?? "").slice(0, 4),
+    poster, type: "audio", artist: nameOf(x.artist) || String(x.channel ?? ""),
+    media: x.media || (x.video_id ? `https://www.youtube.com/embed/${encodeURIComponent(x.video_id)}?autoplay=1&rel=0` : ""), p: provider,
   };
 }
 export function normChannel(x, k, country) {
