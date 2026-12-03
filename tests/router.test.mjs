@@ -88,6 +88,12 @@ test("ScoreBat-style nested embeds normalize as iframe highlights", () => {
   const it = normSport(list[0]);
   assert.equal(it.title, "Arsenal - City"); assert.equal(it.media, "https://www.scorebat.com/embed/abc/"); assert.equal(it.embed, true); assert.equal(it.highlight, true);
 });
+test("deprecated RapidAPI raw arrays normalize top-level ScoreBat embeds", () => {
+  const list = pickSportList([{ title: "Angers - PSG", competition: { name: "FRANCE: Ligue 1" }, embed: '<iframe src="https://www.scorebat.com/embed/legacy/"></iframe>', thumbnail: "https://img.example/legacy.jpg", date: "2026-04-25T17:00:00+0000" }]);
+  const it = normSport(list[0]);
+  assert.equal(it.title, "Angers - PSG"); assert.equal(it.sub, "FRANCE: Ligue 1"); assert.equal(it.poster, "https://img.example/legacy.jpg");
+  assert.equal(it.media, "https://www.scorebat.com/embed/legacy/"); assert.equal(it.embed, true); assert.equal(it.highlight, true);
+});
 test("music browse normalizes Dave Tech YouTube results as playable audio cards", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (u) => String(u).includes("obitotechapis")

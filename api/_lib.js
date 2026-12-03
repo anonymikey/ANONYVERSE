@@ -23,7 +23,7 @@ export function pickList(d, depth = 0) {
 export function pickSportList(d, depth = 0) {
   if (depth > 5 || d == null) return [];
   if (Array.isArray(d)) {
-    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || x.videos || /highlight/i.test(String(x.type || ""))));
+    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || x.thumbnail || x.embed || x.videos || /highlight/i.test(String(x.type || ""))));
     if (matches.length) return matches;
     for (const x of d) { const found = pickSportList(x, depth + 1); if (found.length) return found; }
     return [];
