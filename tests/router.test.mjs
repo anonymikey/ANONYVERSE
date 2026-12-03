@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; process.env.RAPIDAPI_KEY = "rapid-test-key";
+process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x";
 globalThis.fetch = async (u) => {
   u = String(u);
   if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
@@ -21,7 +21,7 @@ const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
-const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, RAPIDAPI } = await import("../api/_providers.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
@@ -92,7 +92,7 @@ test("ScoreBat highlight playback prefers video embed over match-page embed", ()
   const list = pickSportList([{ title: "Atletico Madrid - Athletic Bilbao", embed: '<iframe src="https://www.scorebat.com/embed/g/match/"></iframe>', videos: [{ title: "Highlights", embed: '<iframe src="https://www.scorebat.com/embed/v/video/"></iframe>' }] }]);
   assert.equal(normSport(list[0]).media, "https://www.scorebat.com/embed/v/video/");
 });
-test("deprecated RapidAPI raw arrays normalize top-level ScoreBat embeds", () => {
+test("ScoreBat raw arrays normalize top-level embeds", () => {
   const list = pickSportList([{ title: "Angers - PSG", competition: { name: "FRANCE: Ligue 1" }, embed: '<iframe src="https://www.scorebat.com/embed/legacy/"></iframe>', thumbnail: "https://img.example/legacy.jpg", date: "2026-04-25T17:00:00+0000" }]);
   const it = normSport(list[0]);
   assert.equal(it.title, "Angers - PSG"); assert.equal(it.sub, "FRANCE: Ligue 1"); assert.equal(it.poster, "https://img.example/legacy.jpg");
@@ -206,19 +206,6 @@ test("sports browse forwards requested historical replay dates", async () => {
   const r = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-replays&date=2026-11-25"))).json();
   assert.equal(r.items[0].title, "Old game"); assert.match(requested, /date=2026-11-25/);
   globalThis.fetch = original;
-});
-test("RapidAPI football highlights use server-side auth and the free feed mapping", async () => {
-  const original = globalThis.fetch; let headers; let requested = "";
-  globalThis.fetch = async (u, opts) => { requested = String(u); headers = opts.headers; return Response.json({ response: [] }); };
-  await callProvider(RAPIDAPI, "sports-highlights", { page: 1 }, new Request("https://anonyverse.com/"));
-  assert.match(requested, /free-football-soccer-videos\.p\.rapidapi\.com\/$/); assert.equal(headers["X-RapidAPI-Key"], "rapid-test-key"); assert.equal(headers["X-RapidAPI-Host"], RAPIDAPI.rapidHost);
-  globalThis.fetch = original;
-});
-test("RapidAPI-only Sports tabs use dedicated highlight and replay operations", () => {
-  assert.equal(RAPIDAPI.ops["sports-rapid-highlights"], "/");
-  assert.equal(RAPIDAPI.ops["sports-rapid-replays"], "/");
-  assert.equal(XCASPER.ops["sports-rapid-highlights"], undefined);
-  assert.equal(XCASPER.ops["sports-rapid-replays"], undefined);
 });
 test("XCasper sports stream playlists are returned as HLS sources", async () => {
   const original = globalThis.fetch;

@@ -27,7 +27,7 @@ export const OPS = {
   "sports-fixtures": O("sports", "sport", "date"), "sports-league-matches": O("sports", "sport", "id"), "sports-sportz-detail": O("sports", "raw", "id"),
   "sports-sportz-stats": O("sports", "raw", "id"), "sports-sportz-events": O("sports", "raw", "id"), "sports-sportz-lineup": O("sports", "raw", "id"),
   "sports-sportz-head2head": O("sports", "raw", "id"), "sports-sportz-flow": O("sports", "raw", "id"), "sports-league-standings": O("sports", "raw", "id"),
-  "sports-highlights-banner": O("sports", "raw", "page"), "sports-highlights-banner-feed": O("sports", "sport", "page"), "sports-rapid-highlights": O("sports", "sport", "page"), "sports-rapid-replays": O("sports", "sport", "page"), "sports-recommendations": O("sports", "sport"), "sports-sportz-news": O("sports", "raw", "page"),
+  "sports-highlights-banner": O("sports", "raw", "page"), "sports-highlights-banner-feed": O("sports", "sport", "page"), "sports-recommendations": O("sports", "sport"), "sports-sportz-news": O("sports", "raw", "page"),
   "sports-replay": O("sports", "raw", "id"), "sports-sportz-stream": O("sports", "raw", "id"), "sports-sportz-resource": O("sports", "raw", "url"),
   "trailer-search": O("movies", "raw", "q"),
   "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
@@ -88,13 +88,7 @@ export const XCASPER = {
   },
 };
 
-export const RAPIDAPI = {
-  id: "rapidapi", name: "RapidAPI Football Videos", builtin: true, enabled: true, base: "https://free-football-soccer-videos.p.rapidapi.com",
-  auth: { type: "header", name: "X-RapidAPI-Key", env: "RAPIDAPI_KEY" }, rapidHost: "free-football-soccer-videos.p.rapidapi.com",
-  ops: { "sports-highlights": "/", "sports-rapid-highlights": "/", "sports-rapid-replays": "/" },
-};
-
-const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER, rapidapi: RAPIDAPI };
+const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER };
 
 /* ---- URL templates: {var} placeholders; a query pair is dropped when its variable is empty ---- */
 export function fill(tpl, vars) {
@@ -119,7 +113,6 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
     if (a.type === "query") url.searchParams.set(a.name || "key", key); else if (a.type === "bearer") headers.Authorization = "Bearer " + key; else headers[a.name || "X-API-Key"] = key;
   }
   if (p.origin) { const site = process.env.SITE_URL || (request ? new URL(request.url).origin : ""); if (site) { headers.Origin = site.replace(/\/$/, ""); headers.Referer = headers.Origin + "/"; } }
-  if (p.rapidHost) headers["X-RapidAPI-Host"] = p.rapidHost;
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), cache: "no-store", redirect: "follow" });
   if (!res.ok) { const d = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160); throw new HttpError(res.status, `${p.id} ${res.status}${d ? ": " + d : ""}`); }
   if (raw) return { status: res.status };

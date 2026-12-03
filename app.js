@@ -302,8 +302,8 @@ function viewSports(root) {
     const token = ++seq; grid.innerHTML = sks(10); msg.textContent = ""; previous.hidden = true;
     try {
       const requests = mode === "highlights"
-        ? [getBrowse({ s: "sports-rapid-highlights", page: 1 })]
-        : mode === "replays" ? [getBrowse({ s: "sports-rapid-replays", page: 1 })]
+        ? [getBrowse({ s: "sports-highlights", page: 1 })]
+        : mode === "replays" ? [getBrowse({ s: "sports-replays", page: 1 })]
         : [getBrowse({ s: mode === "live" ? "sports-live" : "sports-today" })];
       const results = await Promise.allSettled(requests); if (token !== seq) return;
       const lists = results.filter((r) => r.status === "fulfilled").map((r) => r.value.items || []);
