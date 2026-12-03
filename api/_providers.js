@@ -91,7 +91,7 @@ export const XCASPER = {
 export const RAPIDAPI = {
   id: "rapidapi", name: "RapidAPI Football Videos", builtin: true, enabled: true, base: "https://free-football-soccer-videos.p.rapidapi.com",
   auth: { type: "header", name: "X-RapidAPI-Key", env: "RAPIDAPI_KEY" }, rapidHost: "free-football-soccer-videos.p.rapidapi.com",
-  ops: { "sports-highlights": "/v1/?embed=true", "sports-rapid-highlights": "/v1/?embed=true", "sports-rapid-replays": "/v1/?embed=true" },
+  ops: { "sports-highlights": "/", "sports-rapid-highlights": "/", "sports-rapid-replays": "/" },
 };
 
 const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER, rapidapi: RAPIDAPI };

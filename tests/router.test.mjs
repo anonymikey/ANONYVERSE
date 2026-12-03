@@ -207,12 +207,12 @@ test("RapidAPI football highlights use server-side auth and the free feed mappin
   const original = globalThis.fetch; let headers; let requested = "";
   globalThis.fetch = async (u, opts) => { requested = String(u); headers = opts.headers; return Response.json({ response: [] }); };
   await callProvider(RAPIDAPI, "sports-highlights", { page: 1 }, new Request("https://anonyverse.com/"));
-  assert.match(requested, /free-football-soccer-videos\.p\.rapidapi\.com\/v1\/\?embed=true$/); assert.equal(headers["X-RapidAPI-Key"], "rapid-test-key"); assert.equal(headers["X-RapidAPI-Host"], RAPIDAPI.rapidHost);
+  assert.match(requested, /free-football-soccer-videos\.p\.rapidapi\.com\/$/); assert.equal(headers["X-RapidAPI-Key"], "rapid-test-key"); assert.equal(headers["X-RapidAPI-Host"], RAPIDAPI.rapidHost);
   globalThis.fetch = original;
 });
 test("RapidAPI-only Sports tabs use dedicated highlight and replay operations", () => {
-  assert.equal(RAPIDAPI.ops["sports-rapid-highlights"], "/v1/?embed=true");
-  assert.equal(RAPIDAPI.ops["sports-rapid-replays"], "/v1/?embed=true");
+  assert.equal(RAPIDAPI.ops["sports-rapid-highlights"], "/");
+  assert.equal(RAPIDAPI.ops["sports-rapid-replays"], "/");
   assert.equal(XCASPER.ops["sports-rapid-highlights"], undefined);
   assert.equal(XCASPER.ops["sports-rapid-replays"], undefined);
 });
