@@ -168,6 +168,18 @@ test("XCasper highlights mappings keep feed and match detail contracts separate"
   assert.equal(XCASPER.ops["sports-match-highlights"], "/api/sportz/highlights?matchId={id}");
   globalThis.fetch = original;
 });
+test("sports browse forwards requested historical replay dates", async () => {
+  const original = globalThis.fetch; let requested = "";
+  globalThis.fetch = async (u) => {
+    requested = String(u);
+    return requested.includes("movieapi.xcasper.space")
+      ? Response.json({ success: true, data: { items: [{ id: "old-1", title: "Old game", replayUrl: "https://media.example/old.mp4" }] } })
+      : Response.json({ data: [] });
+  };
+  const r = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-replays&date=2026-11-25"))).json();
+  assert.equal(r.items[0].title, "Old game"); assert.match(requested, /date=2026-11-25/);
+  globalThis.fetch = original;
+});
 test("XCasper sports stream playlists are returned as HLS sources", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200 });

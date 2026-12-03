@@ -285,6 +285,43 @@ function viewMusic(root) {
   root.querySelectorAll(".music-tabs .chip").forEach((b) => b.onclick = () => activate(b.dataset.mode));
   updateCount(); load();
 }
+function viewSports(root) {
+  root.innerHTML = `<section class="sports-discovery"><div><span class="tag">MATCH CENTRE</span><h2>Highlights and replays</h2><p>Find a game by team or league, then watch its best moments or replay.</p></div><form class="sports-search" id="sportsSearch"><input name="q" type="search" placeholder="Search teams, games or leagues" aria-label="Search sports games"><button class="btn red" type="submit">Search</button></form></section><div class="tabs sports-tabs" id="sportsTabs"></div><section class="sec"><h3 id="sportsHeading">Latest highlights</h3><div class="grid land" id="sportsGrid"></div><p class="msg" id="sportsMsg"></p></section><section class="sec" id="previousSports"><h3>Previous games</h3><div class="row" id="previousSportsRow"></div></section>`;
+  const grid = $("#sportsGrid"), msg = $("#sportsMsg"), previous = $("#previousSports"), previousRow = $("#previousSportsRow"), form = $("#sportsSearch"), tabs = $("#sportsTabs");
+  let mode = "highlights", query = "", seq = 0, all = [], previousItems = [];
+  const dateFor = (daysAgo) => { const d = new Date(Date.now() - daysAgo * 86400000); return d.toISOString().slice(0, 10); };
+  const unique = (items) => { const seen = new Set(); return items.filter((x) => { const k = `${x.id}|${x.title}`; if (!x.id || seen.has(k)) return false; seen.add(k); return true; }); };
+  const matches = (it) => !query || `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam} ${it.sportType}`.toLowerCase().includes(query);
+  const paint = () => {
+    const source = unique(all).filter(matches), old = unique(previousItems).filter(matches);
+    grid.innerHTML = ""; source.forEach((it) => grid.append(card(it)));
+    msg.textContent = source.length ? "" : `No ${mode === "replays" ? "replays" : mode === "live" ? "live games" : mode === "upcoming" ? "upcoming games" : "highlights"} found${query ? ` for “${query}”` : " yet"}. Try another team or league.`;
+    previousRow.innerHTML = ""; old.slice(0, 12).forEach((it) => previousRow.append(card(it)));
+    previous.hidden = !old.length || mode !== "highlights";
+  };
+  const load = async () => {
+    const token = ++seq; grid.innerHTML = sks(10); msg.textContent = ""; previous.hidden = true;
+    const dates = [0, 1, 2, 3, 4, 5, 6].map(dateFor);
+    try {
+      const requests = mode === "highlights"
+        ? [getBrowse({ s: "sports-highlights", page: 1 }), ...dates.map((date) => getBrowse({ s: "sports-replays", date }))]
+        : mode === "replays" ? dates.map((date) => getBrowse({ s: "sports-replays", date }))
+        : [getBrowse({ s: mode === "live" ? "sports-live" : "sports-today" })];
+      const results = await Promise.allSettled(requests); if (token !== seq) return;
+      const lists = results.filter((r) => r.status === "fulfilled").map((r) => r.value.items || []);
+      all = unique(lists[0] || []); previousItems = unique(lists.slice(mode === "highlights" ? 1 : 0).flat()).filter((it) => !all.some((x) => x.id === it.id));
+      if (mode === "replays") all = unique(lists.flat());
+      if (mode === "live") all = all.filter((it) => it.live);
+      if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));
+      $("#sportsHeading").textContent = mode === "replays" ? "Recent and previous replays" : mode === "live" ? "Live now" : mode === "upcoming" ? "Upcoming games" : query ? `Highlights matching “${query}”` : "Latest highlights";
+      paint();
+    } catch (e) { if (token === seq) { grid.innerHTML = ""; msg.textContent = `Couldn’t load sports (${e.message}).`; } }
+    finally { hideSplash(); }
+  };
+  [["Live now", "live"], ["Upcoming", "upcoming"], ["Replays", "replays", "sports-replays"], ["Highlights", "highlights", "sports-highlights"]].forEach(([label, next, feature], i) => { const b = document.createElement("button"); b.className = "chip"; b.innerHTML = `<span>${label}</span>${featureBadge(feature)}`; b.onclick = () => { featureUse(feature); mode = next; query = form.q.value.trim().toLowerCase(); [...tabs.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); load(); }; b.setAttribute("aria-pressed", i === 0); tabs.append(b); });
+  form.onsubmit = (e) => { e.preventDefault(); query = form.q.value.trim().toLowerCase(); load(); };
+  load();
+}
 function viewGrid(name, root) {
   const c = VIEWS[name]; let tab = 0, chip = null, page = 1, busy = 0; const seen = new Set();
   root.innerHTML = `<div class="tabs" id="tb"></div>${c.chips ? `<div class="tabs chips" id="cp" aria-label="${c.chips[2]}"></div>` : ""}<section class="sec"><div class="grid" id="gd"></div><p class="msg" id="gm"></p><button class="btn ghost more" id="mr" hidden>Load more</button></section>`;
@@ -340,7 +377,7 @@ function render() {
   document.querySelectorAll("#nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
   $("#title").textContent = r === "search" ? "Search" : (NAV.find((n) => n[0] === r) || ["", "Home"])[1];
   if (r !== "search" && q.value) { q.value = ""; $("#qx").hidden = true; }
-  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (r === "music") viewMusic(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
+  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (r === "music") viewMusic(root); else if (r === "sports") viewSports(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
   document.startViewTransition ? document.startViewTransition(run) : run();
 }
 addEventListener("hashchange", render);
