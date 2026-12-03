@@ -287,7 +287,7 @@ test("YouTube sports browse routes q to the dedicated operation", async () => {
   globalThis.fetch = async (u) => { seen = String(u); return new Response(JSON.stringify({ items: [{ id: { videoId: "v1" }, snippet: { title: "Chelsea highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/v1/default.jpg" } } } }] }), { status: 200 }); };
   const r = await (await get("s=sports-youtube-highlights&q=Chelsea")).json();
   globalThis.fetch = old;
-  assert.equal(new URL(seen).searchParams.get("q"), "Chelsea");
+  assert.match(new URL(seen).searchParams.get("q"), /Chelsea highlights/);
   assert.equal(r.items[0].media, "https://www.youtube.com/embed/v1?autoplay=1&rel=0");
 });
 

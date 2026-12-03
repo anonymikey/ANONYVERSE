@@ -23,6 +23,12 @@ const youtubeItems = (op, data) => {
   const typed = trusted.filter((x) => youtubeCategory(op, x));
   return typed.length ? typed : trusted;
 };
+const youtubeQuery = (op, raw) => {
+  const q = String(raw || "").trim();
+  if (op === "sports-youtube-replays") return q ? `${q} full match | Premier League ${q} full match | Sky Sports ${q} full match` : "Premier League full match | Sky Sports full match | official club full match";
+  if (op === "sports-youtube-support") return q || "Premier League post match interview | Sky Sports post match interview | official club reaction";
+  return q ? `${q} highlights | Premier League ${q} highlights | Sky Sports ${q} highlights` : "Premier League highlights | Sky Sports highlights | official club highlights";
+};
 
 export async function GET(request) {
   if (limited(request, 150)) return json({ error: "Too many requests. Please slow down a little." }, 429);
@@ -32,7 +38,7 @@ export async function GET(request) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : new Date().toISOString().slice(0, 10);
   let op, vars = { page, date };
   const youtubeOp = ["sports-youtube-highlights", "sports-youtube-replays", "sports-youtube-support"].includes(p.get("s"));
-  if (youtubeOp) { op = p.get("s"); vars = { q: (p.get("q") || (op === "sports-youtube-replays" ? "football full match replay" : op === "sports-youtube-support" ? "football post match interview reaction" : "football match highlights")).slice(0, 200), page }; }
+  if (youtubeOp) { op = p.get("s"); vars = { q: youtubeQuery(op, p.get("q")).slice(0, 350), page }; }
   else if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
