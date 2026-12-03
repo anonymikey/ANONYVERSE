@@ -12,7 +12,9 @@ export async function GET(request) {
   const requestedDate = p.get("date") || "";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : new Date().toISOString().slice(0, 10);
   let op, vars = { page, date };
-  if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
+  const youtubeOp = ["sports-youtube-highlights", "sports-youtube-replays"].includes(p.get("s"));
+  if (youtubeOp) { op = p.get("s"); vars = { q: (p.get("q") || (op === "sports-youtube-replays" ? "football full match replay" : "football match highlights")).slice(0, 200), page }; }
+  else if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
   else if (slug(p.get("genre"))) { op = "genre"; vars = { genre: p.get("genre"), page }; }

@@ -21,7 +21,7 @@ const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
-const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, YOUTUBE } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
@@ -255,4 +255,38 @@ test("admin needs a token and a CSRF header", async () => {
   assert.equal(ok.status, 200); const ck = ok.headers.get("set-cookie").split(";")[0];
   assert.equal((await admin.GET(new Request("https://x/api/admin?a=state", { headers: { cookie: ck } }))).status, 200);
   assert.equal((await admin.POST(new Request("https://x/api/admin?a=reset", { method: "POST", headers: { cookie: ck }, body: "{}" }))).status, 400);
+});
+
+test("YouTube provider keeps its API key in the server-side query and builds the official search URL", async () => {
+  process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const old = globalThis.fetch;
+  let seen;
+  globalThis.fetch = async (u) => { seen = String(u); return new Response(JSON.stringify({ items: [] }), { status: 200 }); };
+  await callProvider(YOUTUBE, "sports-youtube-highlights", { q: "Arsenal highlights", page: 1 }, new Request("https://anonymiketech.com"));
+  globalThis.fetch = old;
+  const url = new URL(seen);
+  assert.equal(url.origin + url.pathname, "https://www.googleapis.com/youtube/v3/search");
+  assert.equal(url.searchParams.get("key"), "youtube-test-key");
+  assert.equal(url.searchParams.get("type"), "video");
+  assert.equal(url.searchParams.get("videoEmbeddable"), "true");
+  assert.equal(url.searchParams.get("q"), "Arsenal highlights");
+});
+
+test("YouTube search items normalize to official iframe sports cards", () => {
+  const it = normSport({ id: { videoId: "abc123" }, snippet: { title: "Arsenal v Chelsea Highlights", channelTitle: "Premier League", publishedAt: "2026-12-03T10:00:00Z", thumbnails: { high: { url: "https://img.youtube.com/vi/abc123/hqdefault.jpg" } } } });
+  assert.equal(it.id, "abc123");
+  assert.equal(it.media, "https://www.youtube.com/embed/abc123?autoplay=1&rel=0");
+  assert.equal(it.embed, true);
+  assert.equal(it.poster, "https://img.youtube.com/vi/abc123/hqdefault.jpg");
+  assert.equal(it.sub, "Premier League");
+});
+
+test("YouTube sports browse routes q to the dedicated operation", async () => {
+  const old = globalThis.fetch;
+  let seen;
+  globalThis.fetch = async (u) => { seen = String(u); return new Response(JSON.stringify({ items: [{ id: { videoId: "v1" }, snippet: { title: "Chelsea highlights", channelTitle: "Football", thumbnails: { default: { url: "https://img.youtube.com/vi/v1/default.jpg" } } } }] }), { status: 200 }); };
+  const r = await (await get("s=sports-youtube-highlights&q=Chelsea")).json();
+  globalThis.fetch = old;
+  assert.equal(new URL(seen).searchParams.get("q"), "Chelsea");
+  assert.equal(r.items[0].media, "https://www.youtube.com/embed/v1?autoplay=1&rel=0");
 });

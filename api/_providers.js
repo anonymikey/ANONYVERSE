@@ -27,7 +27,7 @@ export const OPS = {
   "sports-fixtures": O("sports", "sport", "date"), "sports-league-matches": O("sports", "sport", "id"), "sports-sportz-detail": O("sports", "raw", "id"),
   "sports-sportz-stats": O("sports", "raw", "id"), "sports-sportz-events": O("sports", "raw", "id"), "sports-sportz-lineup": O("sports", "raw", "id"),
   "sports-sportz-head2head": O("sports", "raw", "id"), "sports-sportz-flow": O("sports", "raw", "id"), "sports-league-standings": O("sports", "raw", "id"),
-  "sports-highlights-banner": O("sports", "raw", "page"), "sports-highlights-banner-feed": O("sports", "sport", "page"), "sports-recommendations": O("sports", "sport"), "sports-sportz-news": O("sports", "raw", "page"),
+  "sports-highlights-banner": O("sports", "raw", "page"), "sports-highlights-banner-feed": O("sports", "sport", "page"), "sports-youtube-highlights": O("sports", "sport", "q, page"), "sports-youtube-replays": O("sports", "sport", "q, page"), "sports-recommendations": O("sports", "sport"), "sports-sportz-news": O("sports", "raw", "page"),
   "sports-replay": O("sports", "raw", "id"), "sports-sportz-stream": O("sports", "raw", "id"), "sports-sportz-resource": O("sports", "raw", "url"),
   "trailer-search": O("movies", "raw", "q"),
   "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
@@ -88,7 +88,16 @@ export const XCASPER = {
   },
 };
 
-const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER };
+export const YOUTUBE = {
+  id: "youtube", name: "YouTube Data API", builtin: true, enabled: true, base: "https://www.googleapis.com/youtube/v3",
+  auth: { type: "query", name: "key", env: "YOUTUBE_API_KEY" },
+  ops: {
+    "sports-youtube-highlights": "/search?part=snippet&type=video&order=date&maxResults=24&videoEmbeddable=true&q={q}",
+    "sports-youtube-replays": "/search?part=snippet&type=video&order=date&maxResults=24&videoEmbeddable=true&q={q}",
+  },
+};
+
+const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER, youtube: YOUTUBE };
 
 /* ---- URL templates: {var} placeholders; a query pair is dropped when its variable is empty ---- */
 export function fill(tpl, vars) {
