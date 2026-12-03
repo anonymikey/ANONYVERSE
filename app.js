@@ -519,14 +519,14 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
     if (++stalls > 4) { ld.classList.add("off"); st.textContent = "This source isn’t responding. Try a lower quality, another title, or tap Report."; return; }
     const rs = $("#res");
     if (cur.k === "title" && rs.selectedIndex < rs.options.length - 1) { rs.selectedIndex++; st.textContent = `Slow stream, trying ${rs.value}p…`; refresh(); return; }
-    (cur.skip ||= []).push(lastS.provider); st.textContent = "Source is slow, trying another…"; refresh();
+    (cur.skip ||= []).push(lastS.provider); st.textContent = "This stream is slow, trying another…"; refresh();
   }, cur.k === "sport" && lastS.type === "hls" ? 25000 : 15000);
 }
 function openPlayer(it, o = {}) {
   cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
   $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio";
-  if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "YouTube Music fallback · playback continues while you browse"; }
+  if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "Music video fallback · playback continues while you browse"; }
   pl.classList.toggle("music-mode", it.k === "audio"); pl.classList.remove("compact"); updateMusicFloat(); syncMediaSession(); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
 }
 function updateMusicFloat() {
@@ -629,7 +629,7 @@ musicDownload.onclick = async () => {
     const requested = musicFormat.value === "original" ? (cur.source ? "original" : "webm") : musicFormat.value;
     if (requested === "original" && cur.source && !/youtube\.com|youtu\.be/i.test(cur.source)) d = { url: cur.source, format: mediaType(cur.source) === "hls" ? "m3u8" : "file", filename: `${cur.title || "track"}` };
     else d = await api("/api/music-download", { videoId: cur.id, subjectId: cur.p === "xcasper" ? cur.id : "", provider: cur.p || "", title: cur.title || "", format: requested === "original" ? "webm" : requested });
-    if (d.downloadable === false) { st.textContent = d.note || "This provider URL cannot be downloaded safely by this browser."; toast("Download unavailable for this provider URL"); return; }
+    if (d.downloadable === false) { st.textContent = d.note || "This media URL cannot be downloaded safely by this browser."; toast("Download unavailable for this media URL"); return; }
     musicProgress.value = 100; st.textContent = d.note || `Ready: ${String(d.format || "file").toUpperCase()}. Starting download…`;
     const a = document.createElement("a"); a.href = d.url; a.download = d.filename || `${cur.title || "track"}.${d.format || "bin"}`; a.target = "_blank"; a.rel = "noopener"; a.click();
     toast(`Download ready · ${String(d.format || "file").toUpperCase()}`);

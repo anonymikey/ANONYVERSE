@@ -119,7 +119,7 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   const body = await res.text();
   if (["sports-stream", "sports-live-stream"].includes(op) && /^\s*#EXTM3U/i.test(body)) return { url: url.toString(), type: "hls" };
   let data; try { data = JSON.parse(body); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
-  if (p.check && data?.[p.check] !== true) throw new HttpError(502, `${p.id}: provider returned an unsuccessful response`);
+  if (p.check && data?.[p.check] !== true) throw new HttpError(502, "The upstream returned an unsuccessful response");
   return data;
 }
 export const safeUrl = (p, op, vars) => { const rel = fill(p.ops?.[op] || "", vars || {}); return rel ? p.base.replace(/\/$/, "") + rel : ""; };

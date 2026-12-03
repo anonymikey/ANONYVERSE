@@ -16,7 +16,7 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   if (d.mode === "auto" && prefer) { const i = list.findIndex((p) => p.id === prefer); if (i > 0) list.unshift(...list.splice(i, 1)); }
   const keep = list.filter((p) => !skip.includes(p.id)); if (keep.length) list = keep;
   list = [...list.filter((p) => !isOpen(p.id)), ...list.filter((p) => isOpen(p.id))];
-  if (!list.length) throw new HttpError(503, `No provider is enabled for ${domain}. Check the admin panel.`);
+  if (!list.length) throw new HttpError(503, `No stream source is enabled for ${domain}. Check the admin panel.`);
   const cmds = [], tried = [], day = new Date().toISOString().slice(0, 10);
   const track = (p, o, ok, ms, err, st) => {
     const c = (breaker[p.id] ||= { fails: 0, until: 0 });
@@ -35,7 +35,7 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   return { cfg, mode: d.mode, list, tried, call, done };
 }
 
-const summary = (t) => ("All providers failed: " + t.map((x) => `${x.id}: ${x.error}`).join(" | ")).slice(0, 400);
+const summary = () => "All stream sources failed. Please try again or choose another title.";
 // List operations: first provider that answers with data wins (auto/manual), or combine every provider (merge).
 export async function runList(request, domain, op, vars, { prefer, skip, accept } = {}) {
   const S = await session(request, domain, op, { prefer, skip }); let empty = null;

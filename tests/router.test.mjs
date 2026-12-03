@@ -28,11 +28,11 @@ const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + 
 
 test("empty provider result fails over to the next provider", async () => {
   const r = await (await get("s=sports-live")).json();
-  assert.equal(r.provider, "backup"); assert.equal(r.items[0].title, "AAA vs BBB"); assert.equal(r.items[0].p, "backup");
+  assert.equal(r.provider, undefined); assert.equal(r.providers, undefined); assert.equal(r.items[0].title, "AAA vs BBB"); assert.equal(r.items[0].p, "backup");
 });
 test("a 403 from the first provider fails over", async () => {
   const r = await (await get("s=trending")).json();
-  assert.equal(r.provider, "backup"); assert.equal(r.items[0].title, "Backup Movie");
+  assert.equal(r.provider, undefined); assert.equal(r.providers, undefined); assert.equal(r.items[0].title, "Backup Movie");
 });
 test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
 test("sports detail route allows page-only news and league standings IDs", async () => {

@@ -25,7 +25,7 @@ async function verifyStream(url, type) {
   const contentType = res.headers.get("content-type") || "";
   try { await res.body?.cancel(); } catch {}
   if (!res.ok) throw new HttpError(res.status, `Stream is unavailable (${res.status})`);
-  if (/json|html|text\/plain/i.test(contentType)) throw new HttpError(502, "Provider returned an error document instead of media");
+  if (/json|html|text\/plain/i.test(contentType)) throw new HttpError(502, "The upstream returned an error document instead of media");
 }
 
 // Returns only short-lived playback URLs. Keys never leave the server. If the item's own provider is down,
@@ -52,6 +52,6 @@ export async function GET(request) {
         return json({ ...r, provider: prov.id, matched: prov.id !== pref });
       } catch (e) { last = e; }
     }
-    throw last || new HttpError(502, "No provider could play this");
+    throw last || new HttpError(502, "No stream source could play this title");
   } catch (e) { return fail(e); } finally { await S?.done(); }
 }

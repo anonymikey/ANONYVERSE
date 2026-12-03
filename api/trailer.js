@@ -14,9 +14,9 @@ export async function GET(request) {
         const rows = findKey(d, ["results", "items"]) || [];
         const list = Array.isArray(rows) ? rows : [];
         const x = list.find((v) => v && (v.video_id || v.videoId || v.id));
-        if (!x) throw new HttpError(502, `${prov.id}: no trailer found`);
+        if (!x) throw new HttpError(502, "No trailer was found");
         const id = String(x.video_id || x.videoId || x.id);
-        return json({ title: x.title || `${title} trailer`, videoId: id, thumbnail: x.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hq720.jpg`, embed: `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0`, provider: prov.id }, 200, "public, s-maxage=300");
+        return json({ title: x.title || `${title} trailer`, videoId: id, thumbnail: x.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hq720.jpg`, embed: `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0` }, 200, "public, s-maxage=300");
       } catch (e) { last = e; }
     }
     throw last || new HttpError(404, "Trailer unavailable");

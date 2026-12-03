@@ -18,7 +18,7 @@ function youtubeUrl(value) {
 export function resultOf(data) {
   const r = data?.result ?? data?.data ?? data;
   const url = findUrl(r, /download|stream|audio|video|media|source|^url$|^link$/i);
-  if (!url) throw new HttpError(502, "Provider returned no downloadable media URL");
+  if (!url) throw new HttpError(502, "The upstream returned no downloadable media URL");
   const declared = findKey(r, ["format", "ext", "extension", "mimeType"]);
   const format = declared ? ext(declared) : (/(video|mp4)/i.test(url) ? "mp4" : "bin");
   const title = findKey(r, ["title", "name"]) || "ANONYVERSE Music";
@@ -28,8 +28,8 @@ export function resultOf(data) {
 
 async function probe(url) {
   let u;
-  try { u = new URL(url); } catch { throw new HttpError(502, "Provider returned an invalid media URL"); }
-  if (u.protocol !== "https:") throw new HttpError(502, "Provider returned a non-HTTPS media URL");
+  try { u = new URL(url); } catch { throw new HttpError(502, "The upstream returned an invalid media URL"); }
+  if (u.protocol !== "https:") throw new HttpError(502, "The upstream returned a non-HTTPS media URL");
   let response;
   try { response = await fetch(u, { headers: { Range: "bytes=0-1", "User-Agent": "Mozilla/5.0 (compatible; ANONYVERSE/1.0)" }, signal: AbortSignal.timeout(7000), redirect: "follow", cache: "no-store" }); }
   catch (e) { throw new HttpError(502, `Download probe failed: ${e.message}`); }
@@ -37,7 +37,7 @@ async function probe(url) {
   try { await response.body?.cancel(); } catch {}
   if (response.status === 403 && /(^|\.)googlevideo\.com$/i.test(u.hostname)) return false;
   if (!response.ok) throw new HttpError(502, `Download media is unavailable (${response.status})`);
-  if (/json|html|text\/plain/i.test(type)) throw new HttpError(502, "Provider returned an error document instead of media");
+  if (/json|html|text\/plain/i.test(type)) throw new HttpError(502, "The upstream returned an error document instead of media");
   return true;
 }
 
@@ -46,9 +46,9 @@ function responseFor(media, requestedFormat, provider, probed) {
   return {
     url: media.url, format: actual, requestedFormat,
     filename: `${cleanName(media.title)}.${actual}`, title: media.title, thumbnail: media.thumbnail || null,
-    provider, validation: probed ? "media-probe-ok" : "signed-provider-url", downloadable: probed,
+    validation: probed ? "media-probe-ok" : "signed-media-url", downloadable: probed,
     progress: { stage: "ready", percent: 100, byteProgress: false },
-    note: !probed ? "The provider returned an IP-bound upstream media URL that this browser cannot download directly. No blank download tab was opened." : actual !== requestedFormat ? `Provider returned ${actual.toUpperCase()} for the requested ${requestedFormat.toUpperCase()} format; no unverified conversion was applied.` : "",
+    note: !probed ? "The upstream returned an IP-bound media URL that this browser cannot download directly. No blank download tab was opened." : actual !== requestedFormat ? `The upstream returned ${actual.toUpperCase()} for the requested ${requestedFormat.toUpperCase()} format; no unverified conversion was applied.` : "",
   };
 }
 

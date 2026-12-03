@@ -38,10 +38,10 @@ export async function GET(request) {
         if (prov.id !== pref) { if (!title) continue; const m = await findMatch(S, prov, anime ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; slug = m.slug || ""; }
         if (anime) {
           const eps = pickList(await S.call(prov, "anime-episodes", { id: pid })).map((x, i) => ({ n: Number(x.episode ?? x.number ?? x.ep ?? x.episodeNumber ?? i + 1), title: x.title ?? x.name ?? "", image: img(x.image ?? x.thumbnail ?? x.cover), overview: x.description ?? x.overview ?? "", dub: x.hasDub === true }));
-          return json({ seasons: [{ se: 1, eps }], hasDub: eps.some((e) => e.dub), cast: [], genres: [], provider: prov.id }, 200, "public, s-maxage=300");
+          return json({ seasons: [{ se: 1, eps }], hasDub: eps.some((e) => e.dub), cast: [], genres: [] }, 200, "public, s-maxage=300");
         }
         if (!/^[\w.-]{1,160}$/.test(slug) && prov.ops["detail-path"]) slug = String(findKey(await S.call(prov, "detail-path", { id: pid }), ["detailPath", "path", "slug"]) ?? "");
-        return json({ ...shape(await S.call(prov, "detail", { slug, id: pid })), provider: prov.id }, 200, "public, s-maxage=300, stale-while-revalidate=1800");
+        return json(shape(await S.call(prov, "detail", { slug, id: pid })), 200, "public, s-maxage=300, stale-while-revalidate=1800");
       } catch (e) { last = e; }
     }
     throw last || new HttpError(404, "Details unavailable");

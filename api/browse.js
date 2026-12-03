@@ -30,6 +30,6 @@ export async function GET(request) {
         if (seen.has(key)) continue; seen.add(key); items.push({ ...it, p: prov.id });
       }
     }
-    return json({ items, kind: m.k, provider: r.results[0].p.id, providers: r.results.map((x) => x.p.id) }, 200, `public, s-maxage=${m.k === "sport" ? 15 : 45}, stale-while-revalidate=120`);
+    return json({ items, kind: m.k }, 200, `public, s-maxage=${m.k === "sport" ? 15 : 45}, stale-while-revalidate=120`);
   } catch (e) { return fail(e); }
 }
