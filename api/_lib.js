@@ -76,8 +76,8 @@ export function normChannel(x, k, country) {
   };
 }
 export function normSport(x) {
-  const homeObj = x.homeTeam ?? x.home ?? x.teamA ?? x.homeSide ?? x.team1;
-  const awayObj = x.awayTeam ?? x.away ?? x.teamB ?? x.awaySide ?? x.team2;
+  const homeObj = x.homeTeam ?? x.home ?? x.teamA ?? x.homeSide ?? x.team1 ?? x.side1;
+  const awayObj = x.awayTeam ?? x.away ?? x.teamB ?? x.awaySide ?? x.team2 ?? x.side2;
   const home = nameOf(homeObj) || String(findKey(x, ["homeTeamName", "homeName", "teamAName"]) ?? "");
   const away = nameOf(awayObj) || String(findKey(x, ["awayTeamName", "awayName", "teamBName"]) ?? "");
   const league = nameOf(x.league ?? x.competition ?? x.tournament) || String(findKey(x, ["leagueName", "competitionName", "tournamentName"]) ?? "");
