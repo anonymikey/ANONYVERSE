@@ -263,13 +263,15 @@ test("YouTube provider keeps its API key in the server-side query and builds the
   let seen;
   globalThis.fetch = async (u) => { seen = String(u); return new Response(JSON.stringify({ items: [] }), { status: 200 }); };
   await callProvider(YOUTUBE, "sports-youtube-highlights", { q: "Arsenal highlights", page: 1 }, new Request("https://anonymiketech.com"));
-  globalThis.fetch = old;
   const url = new URL(seen);
   assert.equal(url.origin + url.pathname, "https://www.googleapis.com/youtube/v3/search");
   assert.equal(url.searchParams.get("key"), "youtube-test-key");
   assert.equal(url.searchParams.get("type"), "video");
   assert.equal(url.searchParams.get("videoEmbeddable"), "true");
   assert.equal(url.searchParams.get("q"), "Arsenal highlights");
+  await callProvider(YOUTUBE, "sports-youtube-highlights", { q: "Arsenal highlights", pageToken: "older-page-token" }, new Request("https://anonymiketech.com"));
+  assert.equal(new URL(seen).searchParams.get("pageToken"), "older-page-token");
+  globalThis.fetch = old;
 });
 
 test("YouTube search items normalize to official iframe sports cards", () => {

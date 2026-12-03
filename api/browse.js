@@ -39,7 +39,7 @@ export async function GET(request) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : new Date().toISOString().slice(0, 10);
   let op, vars = { page, date };
   const youtubeOp = ["sports-youtube-highlights", "sports-youtube-replays", "sports-youtube-support"].includes(p.get("s"));
-  if (youtubeOp) { op = p.get("s"); vars = { q: youtubeQuery(op, p.get("q")).slice(0, 350), page }; }
+  if (youtubeOp) { op = p.get("s"); vars = { q: youtubeQuery(op, p.get("q")).slice(0, 350), pageToken: (p.get("pageToken") || "").slice(0, 200), page }; }
   else if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
@@ -60,6 +60,7 @@ export async function GET(request) {
         if (seen.has(key)) continue; seen.add(key); items.push({ ...it, p: prov.id });
       }
     }
-    return json({ items, kind: m.k }, 200, `public, s-maxage=${m.k === "sport" ? 15 : 45}, stale-while-revalidate=120`);
+    const nextPageToken = youtubeOp ? String(r.results[0]?.data?.nextPageToken || "") : "";
+    return json({ items, kind: m.k, ...(nextPageToken ? { nextPageToken } : {}) }, 200, `public, s-maxage=${m.k === "sport" ? 15 : 45}, stale-while-revalidate=120`);
   } catch (e) { return fail(e); }
 }
