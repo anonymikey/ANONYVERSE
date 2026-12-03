@@ -4,6 +4,19 @@ import { OPS } from "./_providers.js";
 
 const slug = (v) => (/^[\w.-]{1,80}$/.test(v || "") ? v : null);
 const chip = (x) => (typeof x === "string" ? { name: x, slug: slugify(x) } : { name: nameOf(x) || x.label, slug: x.slug ?? x.code ?? x.id ?? x.path });
+const trustedFootballChannel = (title) => {
+  const s = String(title || "").toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ").trim();
+  return /^(premier league|sky sports football|sky sports|the fa|uefa champions league|uefa europa league)$/.test(s)
+    || /^(arsenal|chelsea|liverpool|manchester united|manchester city|tottenham hotspur|newcastle united|everton|west ham united|aston villa|fc barcelona|real madrid|bayern munich|paris saint-germain|juventus|ac milan|inter|borussia dortmund)( football club| fc)?$/.test(s)
+    || /(official|football club|fc$)/.test(s) && /(arsenal|chelsea|liverpool|manchester united|manchester city|tottenham|newcastle|everton|west ham|aston villa|barcelona|real madrid|bayern|psg|juventus|ac milan|inter milan|dortmund|ajax|celtic|rangers)/.test(s);
+};
+const youtubeCategory = (op, item) => {
+  const text = `${item?.snippet?.title || ""} ${item?.snippet?.description || ""}`.toLowerCase();
+  if (op === "sports-youtube-support") return /reaction|interview|press conference|post[- ]match|analysis|review|inside|tunnel|manager speaks/.test(text);
+  if (op === "sports-youtube-replays") return /full match|full game|match replay|extended replay|90 in 90|complete match/.test(text);
+  return /highlight|highlights|goals|best moments|matchday|extended/.test(text);
+};
+const youtubeItems = (op, data) => pickSportList(data).filter((x) => trustedFootballChannel(x?.snippet?.channelTitle) && youtubeCategory(op, x));
 
 export async function GET(request) {
   if (limited(request, 150)) return json({ error: "Too many requests. Please slow down a little." }, 429);
@@ -12,8 +25,8 @@ export async function GET(request) {
   const requestedDate = p.get("date") || "";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : new Date().toISOString().slice(0, 10);
   let op, vars = { page, date };
-  const youtubeOp = ["sports-youtube-highlights", "sports-youtube-replays"].includes(p.get("s"));
-  if (youtubeOp) { op = p.get("s"); vars = { q: (p.get("q") || (op === "sports-youtube-replays" ? "football full match replay" : "football match highlights")).slice(0, 200), page }; }
+  const youtubeOp = ["sports-youtube-highlights", "sports-youtube-replays", "sports-youtube-support"].includes(p.get("s"));
+  if (youtubeOp) { op = p.get("s"); vars = { q: (p.get("q") || (op === "sports-youtube-replays" ? "football full match replay" : op === "sports-youtube-support" ? "football post match interview reaction" : "football match highlights")).slice(0, 200), page }; }
   else if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
@@ -24,10 +37,10 @@ export async function GET(request) {
   const m = OPS[op];
   if (!m || m.k === "raw") return json({ error: "Unknown section" }, 400);
   try {
-    const r = await runList(request, m.d, op, vars, { accept: (d) => (m.k === "sport" ? pickSportList(d) : pickList(d)).length > 0 });
+    const r = await runList(request, m.d, op, vars, { accept: (d) => (m.k === "sport" ? (youtubeOp ? youtubeItems(op, d) : pickSportList(d)) : pickList(d)).length > 0 });
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
-      for (const x of (m.k === "sport" ? pickSportList(data) : pickList(data))) {
+      for (const x of (m.k === "sport" ? (youtubeOp ? youtubeItems(op, data) : pickSportList(data)) : pickList(data))) {
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
         if (!(it.id || it.slug)) continue;
         const key = String(it.title ?? it.name).toLowerCase() + "|" + (it.year || it.id || it.slug);

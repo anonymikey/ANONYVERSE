@@ -286,8 +286,9 @@ function viewMusic(root) {
   updateCount(); load();
 }
 function viewSports(root) {
-  root.innerHTML = `<section class="sports-discovery"><div><span class="tag">MATCH CENTRE</span><h2>Highlights and replays</h2><p>Find a game by team or league, then watch its best moments or replay.</p></div><form class="sports-search" id="sportsSearch"><input name="q" type="search" placeholder="Search teams, games or leagues" aria-label="Search sports games"><button class="btn red" type="submit">Search</button></form></section><div class="tabs sports-tabs" id="sportsTabs"></div><section class="sec"><h3 id="sportsHeading">Latest highlights</h3><div class="grid land" id="sportsGrid"></div><p class="msg" id="sportsMsg"></p></section><section class="sec" id="previousSports"><h3>Previous games</h3><div class="row" id="previousSportsRow"></div></section>`;
-  const grid = $("#sportsGrid"), msg = $("#sportsMsg"), previous = $("#previousSports"), previousRow = $("#previousSportsRow"), form = $("#sportsSearch"), tabs = $("#sportsTabs");
+  root.innerHTML = `<section class="sports-discovery"><div><span class="tag">MATCH CENTRE</span><h2>Official football moments</h2><p>Highlights and replays from league broadcasters and verified club channels, with the story around every match.</p></div><form class="sports-search" id="sportsSearch"><input name="q" type="search" placeholder="Search teams, games or leagues" aria-label="Search sports games"><button class="btn red" type="submit">Search</button></form></section><div class="tabs sports-tabs" id="sportsTabs"></div><section class="sec"><h3 id="sportsHeading">Latest official highlights</h3><div class="grid land" id="sportsGrid"></div><p class="msg" id="sportsMsg"></p></section><section class="sec" id="previousSports"><h3>More official match moments</h3><div class="row" id="previousSportsRow"></div></section><section class="sports-support" id="sportsSupport"><div class="support-heading"><span class="tag">THE FULL STORY</span><h3>Reactions, interviews and analysis</h3><p>Hear from the clubs, managers and official football channels after the final whistle.</p></div><div class="support-grid"><article class="support-section"><h4>Post-match interviews</h4><div class="row" id="sportsInterviews"></div><p class="msg" id="sportsInterviewsMsg"></p></article><article class="support-section"><h4>Reactions and analysis</h4><div class="row" id="sportsReactions"></div><p class="msg" id="sportsReactionsMsg"></p></article></div></section>`;
+  const grid = $("#sportsGrid"), msg = $("#sportsMsg"), previous = $("#previousSports"), previousRow = $("#previousSportsRow"), form = $("#sportsSearch"), tabs = $("#sportsTabs"), support = $("#sportsSupport");
+  const supportRows = { interviews: $("#sportsInterviews"), reactions: $("#sportsReactions") }, supportMsgs = { interviews: $("#sportsInterviewsMsg"), reactions: $("#sportsReactionsMsg") };
   let mode = "highlights", query = "", seq = 0, all = [], previousItems = [];
   const unique = (items) => { const seen = new Set(); return items.filter((x) => { const k = `${x.id}|${x.title}`; if (!x.id || seen.has(k)) return false; seen.add(k); return true; }); };
   const matches = (it) => !query || `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam} ${it.sportType}`.toLowerCase().includes(query);
@@ -297,6 +298,23 @@ function viewSports(root) {
     msg.textContent = source.length ? "" : `No ${mode === "replays" ? "replays" : mode === "live" ? "live games" : mode === "upcoming" ? "upcoming games" : "highlights"} found${query ? ` for “${query}”` : " yet"}. Try another team or league.`;
     previousRow.innerHTML = ""; old.slice(0, 12).forEach((it) => previousRow.append(card(it)));
     previous.hidden = !old.length || mode !== "highlights";
+  };
+  const loadSupport = async () => {
+    if (mode === "live" || mode === "upcoming") { support.hidden = true; return; }
+    support.hidden = false;
+    Object.values(supportRows).forEach((row) => { row.innerHTML = sks(4); });
+    Object.values(supportMsgs).forEach((node) => { node.textContent = ""; });
+    const q = query || "football";
+    const [interviews, reactions] = await Promise.allSettled([
+      getBrowse({ s: "sports-youtube-support", q: `${q} post match interview`, page: 1 }),
+      getBrowse({ s: "sports-youtube-support", q: `${q} reaction analysis`, page: 1 }),
+    ]);
+    [["interviews", interviews], ["reactions", reactions]].forEach(([key, result]) => {
+      const items = result.status === "fulfilled" ? unique(result.value.items || []).slice(0, 8) : [];
+      supportRows[key].innerHTML = "";
+      items.forEach((it) => supportRows[key].append(card(it)));
+      supportMsgs[key].textContent = items.length ? "" : "No official videos found for this match yet.";
+    });
   };
   const load = async () => {
     const token = ++seq; grid.innerHTML = sks(10); msg.textContent = ""; previous.hidden = true;
@@ -312,8 +330,9 @@ function viewSports(root) {
       if (mode === "replays") all = unique(lists.flat());
       if (mode === "live") all = all.filter((it) => it.live);
       if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));
-      $("#sportsHeading").textContent = mode === "replays" ? "Recent and previous replays" : mode === "live" ? "Live now" : mode === "upcoming" ? "Upcoming games" : query ? `Highlights matching “${query}”` : "Latest highlights";
+      $("#sportsHeading").textContent = mode === "replays" ? "Recent official full-match replays" : mode === "live" ? "Live now" : mode === "upcoming" ? "Upcoming games" : query ? `Official highlights matching “${query}”` : "Latest official highlights";
       paint();
+      await loadSupport();
     } catch (e) { if (token === seq) { grid.innerHTML = ""; msg.textContent = `Couldn’t load sports (${e.message}).`; } }
     finally { hideSplash(); }
   };

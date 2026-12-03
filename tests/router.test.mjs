@@ -284,9 +284,22 @@ test("YouTube search items normalize to official iframe sports cards", () => {
 test("YouTube sports browse routes q to the dedicated operation", async () => {
   const old = globalThis.fetch;
   let seen;
-  globalThis.fetch = async (u) => { seen = String(u); return new Response(JSON.stringify({ items: [{ id: { videoId: "v1" }, snippet: { title: "Chelsea highlights", channelTitle: "Football", thumbnails: { default: { url: "https://img.youtube.com/vi/v1/default.jpg" } } } }] }), { status: 200 }); };
+  globalThis.fetch = async (u) => { seen = String(u); return new Response(JSON.stringify({ items: [{ id: { videoId: "v1" }, snippet: { title: "Chelsea highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/v1/default.jpg" } } } }] }), { status: 200 }); };
   const r = await (await get("s=sports-youtube-highlights&q=Chelsea")).json();
   globalThis.fetch = old;
   assert.equal(new URL(seen).searchParams.get("q"), "Chelsea");
   assert.equal(r.items[0].media, "https://www.youtube.com/embed/v1?autoplay=1&rel=0");
+});
+
+test("YouTube sports filtering keeps official highlights and excludes unrelated channels", async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ items: [
+    { id: { videoId: "official-1" }, snippet: { title: "Match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/official-1/default.jpg" } } } },
+    { id: { videoId: "club-1" }, snippet: { title: "Full match highlights", channelTitle: "Arsenal", thumbnails: { default: { url: "https://img.youtube.com/vi/club-1/default.jpg" } } } },
+    { id: { videoId: "random-1" }, snippet: { title: "Match highlights", channelTitle: "Random Fan Channel", thumbnails: { default: { url: "https://img.youtube.com/vi/random-1/default.jpg" } } } },
+    { id: { videoId: "interview-1" }, snippet: { title: "Post-match interview", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/interview-1/default.jpg" } } } },
+  ] }), { status: 200 });
+  const r = await (await get("s=sports-youtube-highlights&q=Arsenal")).json();
+  globalThis.fetch = old;
+  assert.deepEqual(r.items.map((x) => x.id), ["official-1", "club-1"]);
 });
