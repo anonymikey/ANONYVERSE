@@ -70,6 +70,13 @@ test("XCasper sports payloads flatten nested matches and preserve live metadata"
 test("XCasper MatchIng remains live when statusLive says UnLive", () => {
   assert.equal(normSport({ id: "x-m2", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng", statusLive: "UnLive" }).live, true);
 });
+test("highlight-like sports payloads normalize as directly playable highlight cards", () => {
+  const list = pickSportList({ success: true, data: { items: [{ id: "h1", title: "Best goal", thumbnail: "https://img.example/highlight.jpg", videoUrl: "https://media.example/highlight.mp4" }] } });
+  assert.equal(list.length, 1);
+  const it = normSport(list[0]);
+  assert.equal(it.title, "Best goal"); assert.equal(it.poster, "https://img.example/highlight.jpg");
+  assert.equal(it.media, "https://media.example/highlight.mp4"); assert.equal(it.highlight, true);
+});
 test("music browse normalizes Dave Tech YouTube results as playable audio cards", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (u) => String(u).includes("obitotechapis")
@@ -148,6 +155,17 @@ test("XCasper sports mappings use live and dated replay contracts", async () => 
   await callProvider(XCASPER, "sports-live", {}, req);
   await callProvider(XCASPER, "sports-replays", { date: "2026-11-29" }, req);
   assert.match(urls[0], /\/api\/live$/); assert.match(urls[1], /\/api\/sportz\/replays\?date=2026-11-29/);
+  globalThis.fetch = original;
+});
+test("XCasper highlights mappings keep feed and match detail contracts separate", async () => {
+  const original = globalThis.fetch; const urls = [];
+  globalThis.fetch = async (u) => { urls.push(String(u)); return Response.json({ success: true, data: { items: [] } }); };
+  const req = new Request("https://anonymiketech.com/");
+  await callProvider(XCASPER, "sports-highlights", { page: 1 }, req);
+  await callProvider(XCASPER, "sports-match-highlights", { id: "match-1" }, req);
+  assert.match(urls[0], /\/api\/sportz\/highlights$/); assert.match(urls[1], /\/api\/sportz\/highlights\?matchId=match-1$/);
+  assert.equal(XCASPER.ops["sports-highlights"], "/api/sportz/highlights");
+  assert.equal(XCASPER.ops["sports-match-highlights"], "/api/sportz/highlights?matchId={id}");
   globalThis.fetch = original;
 });
 test("XCasper sports stream playlists are returned as HLS sources", async () => {

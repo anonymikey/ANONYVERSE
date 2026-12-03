@@ -18,7 +18,7 @@ export async function GET(request) {
     S = await session(request, "sports", op, { prefer: p.get("p") || "" });
     let last;
     for (const prov of S.list) {
-      try { return json({ data: await S.call(prov, op, vars), provider: prov.id, operation: op }, 200, "public, s-maxage=15, stale-while-revalidate=60"); }
+      try { return json({ data: await S.call(prov, op, vars), operation: op }, 200, "public, s-maxage=15, stale-while-revalidate=60"); }
       catch (e) { last = e; }
     }
     throw last || new HttpError(502, "Sports details unavailable");

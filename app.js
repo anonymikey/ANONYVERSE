@@ -86,6 +86,9 @@ const queueBtn = (it) => { const b = document.createElement("button"); b.classNa
 /* ---------- Continue watching, search history, recently viewed ---------- */
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const featureUses = (key) => lsGet("anv:feature-uses", {})[key] || 0;
+const featureUse = (key) => { if (!key) return; const all = lsGet("anv:feature-uses", {}); all[key] = Math.min(5, (all[key] || 0) + 1); lsSet("anv:feature-uses", all); };
+const featureBadge = (key) => key && featureUses(key) < 5 ? '<span class="new-badge">NEW</span>' : "";
 const CW = { all: () => lsGet("anv:cw", []), set: (a) => lsSet("anv:cw", a.slice(0, 12)) };
 const RV = { all: () => lsGet("anv:rv", []), add(it) { const a = this.all().filter((x) => !(x.k === it.k && x.id === it.id)); a.unshift({ k: it.k, id: it.id, title: it.title }); lsSet("anv:rv", a.slice(0, 10)); } };
 let lastRec = "";
@@ -120,10 +123,11 @@ const sportDate = (it) => { const n = Number(it?.startTime); if (!n) return ""; 
 const sportWhen = (it) => { const n = Number(it.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
 const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.live ? "Live now" : it.status, sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
-const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
+const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" && it.highlight ? openPlayer(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
 function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
-  if (it.k === "sport") { const a = document.createElement("div"); a.className = "sport-art"; a.innerHTML = `${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>VS</span>${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}`; c.append(a); } else c.append(art(it));
+  if (it.k === "sport" && it.highlight) { const a = document.createElement("div"); a.className = "sport-highlight-art"; a.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>${ico("play", 24)}</span>`; c.append(a); }
+  else if (it.k === "sport") { const a = document.createElement("div"); a.className = "sport-art"; a.innerHTML = `${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>VS</span>${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}`; c.append(a); } else c.append(art(it));
   if (it.k === "sport") { const s = document.createElement("div"); s.className = "sport-score"; s.innerHTML = `<b>${esc(sportScore(it) || "VS")}</b><small>${esc(it.live ? "LIVE NOW" : it.status || "Scheduled")}</small>`; c.append(s); }
   const pl = document.createElement("div"); pl.className = "play"; pl.innerHTML = `<span>${ico("play", 22)}</span>`; c.append(pl);
   if (it.k === "ch1" || it.k === "ch2" || it.live || (it.k === "sport" && /live|progress|ongoing|play/i.test(it.status))) { const l = document.createElement("span"); l.className = "live"; l.textContent = "LIVE"; c.append(l); }
@@ -258,7 +262,7 @@ const VIEWS = {
   series: { t: "Shows", tabs: [["Popular", { s: "popular-series" }], ["Latest", { s: "latest-series" }]], chips: ["categories", "category", "Categories"], paged: 1 },
   anime: { t: "Anime", tabs: ["One Piece", "Naruto", "Bleach", "Jujutsu Kaisen", "Demon Slayer", "Attack on Titan", "Dragon Ball", "Black Clover", "Solo Leveling"].map((n) => [n, { anime: n }]) },
   live: { t: "Live TV", tabs: [["Kenya", { s: "tv-ke" }]], chips: ["countries", "country", "More countries"] },
-  sports: { t: "Live Sports", tabs: [["Live now", { s: "sports-live" }], ["Upcoming", { s: "sports-today" }], ["Replays", { s: "sports-replays" }]] },
+  sports: { t: "Live Sports", tabs: [["Live now", { s: "sports-live" }], ["Upcoming", { s: "sports-today" }], ["Replays", { s: "sports-replays" }, "sports-replays"], ["Highlights", { s: "sports-highlights" }, "sports-highlights"]] },
   music: { t: "Music", tabs: [["Tems", { s: "music-search", q: "Tems" }], ["Afrobeats", { s: "music-search", q: "Afrobeats" }], ["Amapiano", { s: "music-search", q: "Amapiano" }]] },
 };
 function viewMusic(root) {
@@ -286,7 +290,7 @@ function viewGrid(name, root) {
   root.innerHTML = `<div class="tabs" id="tb"></div>${c.chips ? `<div class="tabs chips" id="cp" aria-label="${c.chips[2]}"></div>` : ""}<section class="sec"><div class="grid" id="gd"></div><p class="msg" id="gm"></p><button class="btn ghost more" id="mr" hidden>Load more</button></section>`;
   const gd = $("#gd"), gm = $("#gm"), mr = $("#mr");
   const paint = () => { [...$("#tb").children].forEach((b, i) => b.setAttribute("aria-pressed", !chip && i === tab)); [...($("#cp")?.children || [])].forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === chip)); };
-  c.tabs.forEach(([l], i) => { const b = document.createElement("button"); b.className = "chip"; b.textContent = l; b.onclick = () => { tab = i; chip = null; paint(); load(true); }; $("#tb").append(b); });
+  c.tabs.forEach(([l, , feature], i) => { const b = document.createElement("button"); b.className = "chip"; b.innerHTML = `<span>${esc(l)}</span>${featureBadge(feature)}`; b.onclick = () => { featureUse(feature); tab = i; chip = null; paint(); load(true); }; $("#tb").append(b); });
   async function load(reset) {
     const my = ++busy; if (reset) { page = 1; seen.clear(); gd.innerHTML = sks(12); gm.textContent = ""; mr.hidden = true; }
     const p = chip ? { [c.chips[1]]: chip } : { ...c.tabs[tab][1] }; if (c.paged) p.page = page;
@@ -449,7 +453,7 @@ async function openSportDetail(it) {
     ["sportH2H", "Head-to-head", "sports-match-head2head", "h2h", it.id],
     ["sportFlow", "Match flow", "sports-match-flow", "events", it.id],
     ["sportTable", "League table", "sports-league-standings", "table", it.leagueId],
-    ["sportHighlights", "Highlights", "sports-highlights", "highlights", it.id],
+    ["sportHighlights", "Highlights", "sports-match-highlights", "highlights", it.id],
     ["sportResources", "Match resources", "sports-mobile-match-resources", "resources", it.id],
     ["sportNews", "Sports news", "sports-news", "news", ""],
   ].filter(([, , op, , id]) => id || op === "sports-news");

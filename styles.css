@@ -72,6 +72,8 @@ main{padding-bottom:5rem}
 .card .art{aspect-ratio:2/3;width:100%;object-fit:cover;display:block;background:linear-gradient(160deg,#2a1218,#14141a)}
 .card.l .art{aspect-ratio:16/10;object-fit:contain;padding:1rem}
 .sport-art{aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;gap:1rem;padding:1rem;background:radial-gradient(circle at 50% 45%,#4b1b27,#15151a 70%)}.sport-art img{width:30%;height:70px;object-fit:contain;filter:drop-shadow(0 5px 8px #0008)}.sport-art span{font-size:.7rem;font-weight:900;color:#d3aab0;letter-spacing:.1em}
+.sport-highlight-art{position:relative;aspect-ratio:16/10;overflow:hidden;background:linear-gradient(135deg,#491525,#15151a)}.sport-highlight-art::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#08080bdd,#08080b00 72%)}.sport-highlight-art img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .45s,filter .45s}.sport-highlight-art>span{position:absolute;z-index:1;left:50%;top:50%;translate:-50% -50%;display:grid;place-items:center;width:3rem;height:3rem;border:1px solid #ffffff66;border-radius:50%;background:#e50914dd;color:#fff;box-shadow:0 8px 24px #0008;transition:transform .3s,background .3s}.card:hover .sport-highlight-art img,.card:focus-visible .sport-highlight-art img{transform:scale(1.08);filter:saturate(1.2)}.card:hover .sport-highlight-art>span,.card:focus-visible .sport-highlight-art>span{transform:scale(1.1);background:#ff3b47}
+.new-badge{display:inline-flex;align-items:center;min-height:1.2rem;margin-left:.35rem;padding:.08rem .38rem;border-radius:999px;background:linear-gradient(135deg,#ff536b,#d20e34);color:#fff;font-size:.58rem;font-weight:900;letter-spacing:.08em;box-shadow:0 0 0 1px #ff889533,0 4px 12px #e5091444;animation:newPulse 1.8s ease-in-out infinite}.chip .new-badge{margin-left:.1rem}.new-badge::before{content:"";width:.3rem;height:.3rem;margin-right:.25rem;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #ffffff33}
 .card.l:has(.sport-score){background:linear-gradient(160deg,#1d1720,#111116)}
 .sport-score{position:absolute;top:.6rem;right:.6rem;z-index:2;display:grid;justify-items:end;text-align:right;text-shadow:0 2px 8px #000;padding:.25rem .4rem;border-radius:7px;background:#08080bcc}.sport-score b{font-size:1.05rem}.sport-score small{font-size:.58rem;letter-spacing:.08em;color:#ffb7bd}
 .ph{display:grid;place-items:center;text-align:center;padding:.8rem;font-weight:700;color:#fff;aspect-ratio:2/3;background:linear-gradient(160deg,var(--red),#240a0d)}
@@ -148,7 +150,7 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(8px)}
  .nav a{flex:1 0 20%;justify-content:center;padding:1rem 0}
  .hero img{display:none}.row .card.p{width:136px}.row .card.l{width:210px}
 	 .dhero{flex-direction:column;align-items:center;text-align:center}.dhero>img,.dhero>.ph{width:140px}.dhero .meta,.dhero .actions{justify-content:center}
-	 .sport-meta{grid-template-columns:repeat(2,1fr)}.sport-detail-head{grid-template-columns:1fr auto 1fr;gap:.45rem}.sport-crest img{width:58px;height:58px}.sport-crest b{font-size:.78rem;max-width:14ch;overflow-wrap:anywhere}
+ .sport-meta{grid-template-columns:repeat(2,1fr)}.sport-detail-head{grid-template-columns:1fr auto 1fr;gap:.45rem}.sport-crest img{width:58px;height:58px}.sport-crest b{font-size:.78rem;max-width:14ch;overflow-wrap:anywhere}.sport-highlight-art>span{width:2.7rem;height:2.7rem}
  .arr{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -159,6 +161,7 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(8px)}
 @keyframes livePulse{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
 @keyframes sportPanelIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes loadingDot{0%,80%,100%{opacity:.3;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}
+@keyframes newPulse{0%,100%{box-shadow:0 0 0 1px #ff889533,0 4px 12px #e5091444}50%{box-shadow:0 0 0 4px #ff536b22,0 5px 18px #e5091466}}
 .chips{max-height:132px;overflow:auto;padding-bottom:.3rem}
 .toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));translate:-50% 0;z-index:200;background:#fff;color:#111;font-weight:600;padding:.65rem 1.2rem;border-radius:10px;box-shadow:0 10px 30px #000a;animation:tin .25s}
 @keyframes tin{from{opacity:0;translate:-50% 14px}}
