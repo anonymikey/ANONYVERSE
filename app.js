@@ -291,7 +291,7 @@ function viewSports(root) {
   const supportRows = { interviews: $("#sportsInterviews"), reactions: $("#sportsReactions") }, supportMsgs = { interviews: $("#sportsInterviewsMsg"), reactions: $("#sportsReactionsMsg") };
   let mode = "highlights", query = "", seq = 0, all = [], previousItems = [];
   const unique = (items) => { const seen = new Set(); return items.filter((x) => { const k = `${x.id}|${x.title}`; if (!x.id || seen.has(k)) return false; seen.add(k); return true; }); };
-  const matches = (it) => !query || `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam} ${it.sportType}`.toLowerCase().includes(query);
+  const matches = (it) => (mode === "highlights" || mode === "replays") || !query || `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam} ${it.sportType}`.toLowerCase().includes(query);
   const paint = () => {
     const source = unique(all).filter(matches), old = unique(previousItems).filter(matches);
     grid.innerHTML = ""; source.forEach((it) => grid.append(card(it)));

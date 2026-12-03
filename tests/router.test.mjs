@@ -291,7 +291,7 @@ test("YouTube sports browse routes q to the dedicated operation", async () => {
   assert.equal(r.items[0].media, "https://www.youtube.com/embed/v1?autoplay=1&rel=0");
 });
 
-test("YouTube sports filtering keeps official highlights and excludes unrelated channels", async () => {
+test("YouTube sports ranking keeps variety while prioritizing official channels", async () => {
   const old = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({ items: [
     { id: { videoId: "official-1" }, snippet: { title: "Match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/official-1/default.jpg" } } } },
@@ -301,5 +301,6 @@ test("YouTube sports filtering keeps official highlights and excludes unrelated 
   ] }), { status: 200 });
   const r = await (await get("s=sports-youtube-highlights&q=Arsenal")).json();
   globalThis.fetch = old;
-  assert.deepEqual(r.items.map((x) => x.id), ["official-1", "club-1"]);
+  assert.deepEqual(r.items.slice(0, 2).map((x) => x.id), ["official-1", "club-1"]);
+  assert.deepEqual(new Set(r.items.map((x) => x.id)), new Set(["official-1", "club-1", "random-1", "interview-1"]));
 });

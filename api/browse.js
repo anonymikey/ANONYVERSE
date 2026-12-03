@@ -18,16 +18,17 @@ const youtubeCategory = (op, item) => {
   return /highlight|highlights|goals|best moments|matchday|extended/.test(text);
 };
 const youtubeItems = (op, data) => {
-  const trusted = pickSportList(data).filter((x) => trustedFootballChannel(x?.snippet?.channelTitle));
-  if (op === "sports-youtube-support") return trusted.filter((x) => youtubeCategory(op, x));
-  const typed = trusted.filter((x) => youtubeCategory(op, x));
-  return typed.length ? typed : trusted;
+  return pickSportList(data).sort((a, b) => {
+    const official = Number(trustedFootballChannel(b?.snippet?.channelTitle)) - Number(trustedFootballChannel(a?.snippet?.channelTitle));
+    if (official) return official;
+    return Number(youtubeCategory(op, b)) - Number(youtubeCategory(op, a));
+  });
 };
 const youtubeQuery = (op, raw) => {
   const q = String(raw || "").trim();
-  if (op === "sports-youtube-replays") return q ? `${q} full match | Premier League ${q} full match | Sky Sports ${q} full match` : "Premier League full match | Sky Sports full match | official club full match";
-  if (op === "sports-youtube-support") return q || "Premier League post match interview | Sky Sports post match interview | official club reaction";
-  return q ? `${q} highlights | Premier League ${q} highlights | Sky Sports ${q} highlights` : "Premier League highlights | Sky Sports highlights | official club highlights";
+  if (op === "sports-youtube-replays") return q ? `${q} full match` : "football full match replay";
+  if (op === "sports-youtube-support") return q ? `${q} football` : "football post match interview reaction analysis";
+  return q ? `${q} highlights` : "football match highlights";
 };
 
 export async function GET(request) {
