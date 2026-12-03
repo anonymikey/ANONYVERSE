@@ -123,7 +123,7 @@ const sportDate = (it) => { const n = Number(it?.startTime); if (!n) return ""; 
 const sportWhen = (it) => { const n = Number(it.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
 const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.live ? "Live now" : it.status, sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
-const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" && it.highlight ? openPlayer(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
+const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" && it.highlight && it.media ? openPlayer(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
 function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
   if (it.k === "sport" && it.highlight) { const a = document.createElement("div"); a.className = "sport-highlight-art"; a.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>${ico("play", 24)}</span>`; c.append(a); }
@@ -304,12 +304,13 @@ function viewSports(root) {
     const dates = [0, 1, 2, 3, 4, 5, 6].map(dateFor);
     try {
       const requests = mode === "highlights"
-        ? [getBrowse({ s: "sports-highlights", page: 1 }), ...dates.map((date) => getBrowse({ s: "sports-replays", date }))]
+        ? [getBrowse({ s: "sports-highlights", page: 1 }), getBrowse({ s: "sports-highlights-banner-feed", page: 1 }), ...dates.map((date) => getBrowse({ s: "sports-replays", date }))]
         : mode === "replays" ? dates.map((date) => getBrowse({ s: "sports-replays", date }))
         : [getBrowse({ s: mode === "live" ? "sports-live" : "sports-today" })];
       const results = await Promise.allSettled(requests); if (token !== seq) return;
       const lists = results.filter((r) => r.status === "fulfilled").map((r) => r.value.items || []);
-      all = unique(lists[0] || []); previousItems = unique(lists.slice(mode === "highlights" ? 1 : 0).flat()).filter((it) => !all.some((x) => x.id === it.id));
+      all = unique(mode === "highlights" ? [...(lists[0] || []), ...(lists[1] || [])] : lists[0] || []);
+      previousItems = unique(lists.slice(mode === "highlights" ? 2 : 0).flat()).filter((it) => !all.some((x) => x.id === it.id));
       if (mode === "replays") all = unique(lists.flat());
       if (mode === "live") all = all.filter((it) => it.live);
       if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));

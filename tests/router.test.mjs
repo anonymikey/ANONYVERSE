@@ -77,6 +77,12 @@ test("highlight-like sports payloads normalize as directly playable highlight ca
   assert.equal(it.title, "Best goal"); assert.equal(it.poster, "https://img.example/highlight.jpg");
   assert.equal(it.media, "https://media.example/highlight.mp4"); assert.equal(it.highlight, true);
 });
+test("XCasper banner highlight metadata is discoverable without team fields", () => {
+  const list = pickSportList({ success: true, data: { bannerList: [{ title: "Torreense vs Ararat-Armenia Full Match Replay", videoId: "0", sort: "1793961923", type: "MRETypeHighlights", cover: { url: "https://img.example/banner.jpg" } }] } });
+  const it = normSport(list[0]);
+  assert.equal(it.title, "Torreense vs Ararat-Armenia Full Match Replay"); assert.equal(it.id, "0");
+  assert.equal(it.poster, "https://img.example/banner.jpg"); assert.equal(it.highlight, true);
+});
 test("music browse normalizes Dave Tech YouTube results as playable audio cards", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (u) => String(u).includes("obitotechapis")
@@ -166,6 +172,7 @@ test("XCasper highlights mappings keep feed and match detail contracts separate"
   assert.match(urls[0], /\/api\/sportz\/highlights$/); assert.match(urls[1], /\/api\/sportz\/highlights\?matchId=match-1$/);
   assert.equal(XCASPER.ops["sports-highlights"], "/api/sportz/highlights");
   assert.equal(XCASPER.ops["sports-match-highlights"], "/api/sportz/highlights?matchId={id}");
+  assert.equal(XCASPER.ops["sports-highlights-banner-feed"], "/api/sportz/highlights/banner?sportType=football");
   globalThis.fetch = original;
 });
 test("sports browse forwards requested historical replay dates", async () => {

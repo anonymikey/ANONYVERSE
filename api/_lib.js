@@ -23,13 +23,13 @@ export function pickList(d, depth = 0) {
 export function pickSportList(d, depth = 0) {
   if (depth > 5 || d == null) return [];
   if (Array.isArray(d)) {
-    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight));
+    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || /highlight/i.test(String(x.type || ""))));
     if (matches.length) return matches;
     for (const x of d) { const found = pickSportList(x, depth + 1); if (found.length) return found; }
     return [];
   }
   if (typeof d !== "object") return [];
-  for (const k of ["matchList", "matches", "fixtures", "replays", "list", "data", "result"]) {
+  for (const k of ["matchList", "matches", "fixtures", "replays", "resources", "bannerList", "list", "data", "result"]) {
     const found = pickSportList(d[k], depth + 1); if (found.length) return found;
   }
   for (const v of Object.values(d)) { const found = pickSportList(v, depth + 1); if (found.length) return found; }
@@ -95,12 +95,12 @@ export function normSport(x) {
   const live = (/live|living|ongoing|matchin|progress/i.test(status) && !/ended|finish|notstart|unlive/i.test(status))
     || (!status && /live|living|ongoing|progress/i.test(String(x.statusLive || "")));
   return {
-    k: "sport", id: String(x.matchId ?? x.id ?? ""), homeTeam: home, awayTeam: away,
+    k: "sport", id: String(x.matchId ?? x.id ?? x.resourceId ?? x.videoId ?? x.sort ?? x.title ?? ""), homeTeam: home, awayTeam: away,
     title: home && away ? `${home} vs ${away}` : x.title ?? x.name ?? "Match",
     sub: league, leagueId: String(x.leagueId ?? x.league?.id ?? x.competition?.id ?? x.tournament?.id ?? ""), status, live, sportType: String(x.sportType ?? x.type ?? ""), playType: String(x.playType ?? ""), timeDesc: String(x.timeDesc ?? ""), round: String(x.round ?? x.matchRound ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
     score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
     poster, homeArt: img(homeArt), awayArt: img(awayArt), leagueArt: img(leagueArt),
-    media, highlight: Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl), type: "sport",
+    media, highlight: Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || /highlight/i.test(String(x.type || ""))), type: "sport",
   };
 }
 
