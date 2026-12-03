@@ -1,5 +1,5 @@
 // Network-first service worker: always tries the live site, falls back to the cached shell when offline.
-const V = "anv-v3";
+const V = "anv-v4";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(V).then((c) => c.addAll(["/", "/styles.css", "/app.js", "/assets/logo.png"]))); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
