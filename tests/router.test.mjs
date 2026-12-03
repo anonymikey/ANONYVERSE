@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x";
+process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; process.env.RAPIDAPI_KEY = "rapid-test-key";
 globalThis.fetch = async (u) => {
   u = String(u);
   if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
@@ -21,7 +21,7 @@ const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
-const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH } = await import("../api/_providers.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, RAPIDAPI } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
@@ -82,6 +82,11 @@ test("XCasper banner highlight metadata is discoverable without team fields", ()
   const it = normSport(list[0]);
   assert.equal(it.title, "Torreense vs Ararat-Armenia Full Match Replay"); assert.equal(it.id, "0");
   assert.equal(it.poster, "https://img.example/banner.jpg"); assert.equal(it.highlight, true);
+});
+test("ScoreBat-style nested embeds normalize as iframe highlights", () => {
+  const list = pickSportList([{ title: "Arsenal - City", competition: "Premier League", videos: [{ title: "Highlights", embed: '<iframe src="https://www.scorebat.com/embed/abc/"></iframe>' }] }]);
+  const it = normSport(list[0]);
+  assert.equal(it.title, "Arsenal - City"); assert.equal(it.media, "https://www.scorebat.com/embed/abc/"); assert.equal(it.embed, true); assert.equal(it.highlight, true);
 });
 test("music browse normalizes Dave Tech YouTube results as playable audio cards", async () => {
   const original = globalThis.fetch;
@@ -185,6 +190,13 @@ test("sports browse forwards requested historical replay dates", async () => {
   };
   const r = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-replays&date=2026-11-25"))).json();
   assert.equal(r.items[0].title, "Old game"); assert.match(requested, /date=2026-11-25/);
+  globalThis.fetch = original;
+});
+test("RapidAPI football highlights use server-side auth and the free feed mapping", async () => {
+  const original = globalThis.fetch; let headers; let requested = "";
+  globalThis.fetch = async (u, opts) => { requested = String(u); headers = opts.headers; return Response.json({ response: [] }); };
+  await callProvider(RAPIDAPI, "sports-highlights", { page: 1 }, new Request("https://anonyverse.com/"));
+  assert.match(requested, /free-football-soccer-videos\.p\.rapidapi\.com\/v1\/$/); assert.equal(headers["X-RapidAPI-Key"], "rapid-test-key"); assert.equal(headers["X-RapidAPI-Host"], RAPIDAPI.rapidHost);
   globalThis.fetch = original;
 });
 test("XCasper sports stream playlists are returned as HLS sources", async () => {

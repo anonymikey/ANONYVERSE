@@ -23,7 +23,7 @@ export function pickList(d, depth = 0) {
 export function pickSportList(d, depth = 0) {
   if (depth > 5 || d == null) return [];
   if (Array.isArray(d)) {
-    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || /highlight/i.test(String(x.type || ""))));
+    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || x.videos || /highlight/i.test(String(x.type || ""))));
     if (matches.length) return matches;
     for (const x of d) { const found = pickSportList(x, depth + 1); if (found.length) return found; }
     return [];
@@ -87,7 +87,9 @@ export function normSport(x) {
   const awayScore = score?.away ?? score?.awayScore ?? x.awayScore ?? x.awayGoals ?? awayObj?.score ?? x.teamMatchInfo2?.score;
   const startTime = findKey(x, ["startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? "";
   const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
-  const media = typeof x.media === "string" ? x.media : x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.playPath || x.streamPath || x.liveSourceUrl || findUrl(x, /proxy|m3u8|hls|stream|media|play|video|url/i) || "";
+  const embedHtml = x.embed || x.videos?.find?.((v) => v?.embed)?.embed || "";
+  const embedUrl = typeof embedHtml === "string" ? (embedHtml.match(/\bsrc=["']([^"']+)["']/i)?.[1] || (/^https?:\/\//i.test(embedHtml) ? embedHtml : "")) : "";
+  const media = typeof x.media === "string" ? x.media : x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.playPath || x.streamPath || x.liveSourceUrl || embedUrl || findUrl(x, /proxy|m3u8|hls|stream|media|play|video|url/i) || "";
   const homeArt = x.homeLogo ?? homeObj?.logo ?? homeObj?.avatar ?? homeObj?.image;
   const awayArt = x.awayLogo ?? awayObj?.logo ?? awayObj?.avatar ?? awayObj?.image;
   const leagueArt = x.leagueItem?.avatar ?? x.leagueItem?.logo;
@@ -100,7 +102,7 @@ export function normSport(x) {
     sub: league, leagueId: String(x.leagueId ?? x.league?.id ?? x.competition?.id ?? x.tournament?.id ?? ""), status, live, sportType: String(x.sportType ?? x.type ?? ""), playType: String(x.playType ?? ""), timeDesc: String(x.timeDesc ?? ""), round: String(x.round ?? x.matchRound ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
     score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
     poster, homeArt: img(homeArt), awayArt: img(awayArt), leagueArt: img(leagueArt),
-    media, highlight: Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || /highlight/i.test(String(x.type || ""))), type: "sport",
+    media, embed: Boolean(embedUrl), highlight: Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || embedUrl || /highlight/i.test(String(x.type || ""))), type: "sport",
   };
 }
 

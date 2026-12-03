@@ -88,7 +88,13 @@ export const XCASPER = {
   },
 };
 
-const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER };
+export const RAPIDAPI = {
+  id: "rapidapi", name: "RapidAPI Football Videos", builtin: true, enabled: true, base: "https://free-football-soccer-videos.p.rapidapi.com",
+  auth: { type: "header", name: "X-RapidAPI-Key", env: "RAPIDAPI_KEY" }, rapidHost: "free-football-soccer-videos.p.rapidapi.com",
+  ops: { "sports-highlights": "/v1/" },
+};
+
+const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER, rapidapi: RAPIDAPI };
 
 /* ---- URL templates: {var} placeholders; a query pair is dropped when its variable is empty ---- */
 export function fill(tpl, vars) {
@@ -113,6 +119,7 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
     if (a.type === "query") url.searchParams.set(a.name || "key", key); else if (a.type === "bearer") headers.Authorization = "Bearer " + key; else headers[a.name || "X-API-Key"] = key;
   }
   if (p.origin) { const site = process.env.SITE_URL || (request ? new URL(request.url).origin : ""); if (site) { headers.Origin = site.replace(/\/$/, ""); headers.Referer = headers.Origin + "/"; } }
+  if (p.rapidHost) headers["X-RapidAPI-Host"] = p.rapidHost;
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), cache: "no-store", redirect: "follow" });
   if (!res.ok) { const d = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160); throw new HttpError(res.status, `${p.id} ${res.status}${d ? ": " + d : ""}`); }
   if (raw) return { status: res.status };

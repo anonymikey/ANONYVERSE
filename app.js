@@ -593,6 +593,7 @@ musicFloat.addEventListener("pointermove", (e) => { if (!floatDrag || e.pointerI
 musicFloat.addEventListener("pointerup", (e) => { if (!floatDrag || e.pointerId !== floatDrag.id) return; const d = floatDrag; floatDrag = null; musicFloat.releasePointerCapture?.(e.pointerId); if (d.moved) { const r = musicFloat.getBoundingClientRect(); try { localStorage.setItem("anv:music-float", JSON.stringify({ x: r.left, y: r.top })); } catch {} } else { if (!pl.open) showD(pl, false); pl.classList.remove("compact"); } });
 addEventListener("resize", () => { if (musicFloat.style.left) placeMusicFloat(parseFloat(musicFloat.style.left), parseFloat(musicFloat.style.top)); });
 async function fetchPlay() {
+  if (cur.k === "sport" && cur.media && cur.embed) return { url: cur.media, type: "embed" };
   if (cur.k === "sport" && cur.media && /^https?:\/\//i.test(cur.media)) return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" };
   if (cur.k === "audio" && musicPlaybackMode === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
   if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
