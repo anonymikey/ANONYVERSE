@@ -7,16 +7,22 @@ const chip = (x) => (typeof x === "string" ? { name: x, slug: slugify(x) } : { n
 const trustedFootballChannel = (title) => {
   const s = String(title || "").toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ").trim();
   return /^(premier league|sky sports football|sky sports|the fa|uefa champions league|uefa europa league)$/.test(s)
-    || /^(arsenal|chelsea|liverpool|manchester united|manchester city|tottenham hotspur|newcastle united|everton|west ham united|aston villa|fc barcelona|real madrid|bayern munich|paris saint-germain|juventus|ac milan|inter|borussia dortmund)( football club| fc)?$/.test(s)
+    || /^sky sports( news)?/.test(s)
+    || /^(arsenal|chelsea|liverpool|manchester united|manchester city|man city|tottenham hotspur|newcastle united|everton|west ham united|aston villa|fc barcelona|real madrid|bayern munich|paris saint-germain|juventus|ac milan|inter|borussia dortmund)( football club| fc)?$/.test(s)
     || /(official|football club|fc$)/.test(s) && /(arsenal|chelsea|liverpool|manchester united|manchester city|tottenham|newcastle|everton|west ham|aston villa|barcelona|real madrid|bayern|psg|juventus|ac milan|inter milan|dortmund|ajax|celtic|rangers)/.test(s);
 };
 const youtubeCategory = (op, item) => {
   const text = `${item?.snippet?.title || ""} ${item?.snippet?.description || ""}`.toLowerCase();
   if (op === "sports-youtube-support") return /reaction|interview|press conference|post[- ]match|analysis|review|inside|tunnel|manager speaks/.test(text);
-  if (op === "sports-youtube-replays") return /full match|full game|match replay|extended replay|90 in 90|complete match/.test(text);
+  if (op === "sports-youtube-replays") return /full match|full game|match replay|extended replay|90 in 90|complete match|replay/.test(text);
   return /highlight|highlights|goals|best moments|matchday|extended/.test(text);
 };
-const youtubeItems = (op, data) => pickSportList(data).filter((x) => trustedFootballChannel(x?.snippet?.channelTitle) && youtubeCategory(op, x));
+const youtubeItems = (op, data) => {
+  const trusted = pickSportList(data).filter((x) => trustedFootballChannel(x?.snippet?.channelTitle));
+  if (op === "sports-youtube-support") return trusted.filter((x) => youtubeCategory(op, x));
+  const typed = trusted.filter((x) => youtubeCategory(op, x));
+  return typed.length ? typed : trusted;
+};
 
 export async function GET(request) {
   if (limited(request, 150)) return json({ error: "Too many requests. Please slow down a little." }, 429);
