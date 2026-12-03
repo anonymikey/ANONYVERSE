@@ -27,7 +27,7 @@ export const OPS = {
   "sports-fixtures": O("sports", "sport", "date"), "sports-league-matches": O("sports", "sport", "id"), "sports-sportz-detail": O("sports", "raw", "id"),
   "sports-sportz-stats": O("sports", "raw", "id"), "sports-sportz-events": O("sports", "raw", "id"), "sports-sportz-lineup": O("sports", "raw", "id"),
   "sports-sportz-head2head": O("sports", "raw", "id"), "sports-sportz-flow": O("sports", "raw", "id"), "sports-league-standings": O("sports", "raw", "id"),
-  "sports-highlights-banner": O("sports", "raw", "page"), "sports-highlights-banner-feed": O("sports", "sport", "page"), "sports-recommendations": O("sports", "sport"), "sports-sportz-news": O("sports", "raw", "page"),
+  "sports-highlights-banner": O("sports", "raw", "page"), "sports-highlights-banner-feed": O("sports", "sport", "page"), "sports-rapid-highlights": O("sports", "sport", "page"), "sports-rapid-replays": O("sports", "sport", "page"), "sports-recommendations": O("sports", "sport"), "sports-sportz-news": O("sports", "raw", "page"),
   "sports-replay": O("sports", "raw", "id"), "sports-sportz-stream": O("sports", "raw", "id"), "sports-sportz-resource": O("sports", "raw", "url"),
   "trailer-search": O("movies", "raw", "q"),
   "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
@@ -91,7 +91,7 @@ export const XCASPER = {
 export const RAPIDAPI = {
   id: "rapidapi", name: "RapidAPI Football Videos", builtin: true, enabled: true, base: "https://free-football-soccer-videos.p.rapidapi.com",
   auth: { type: "header", name: "X-RapidAPI-Key", env: "RAPIDAPI_KEY" }, rapidHost: "free-football-soccer-videos.p.rapidapi.com",
-  ops: { "sports-highlights": "/v1/" },
+  ops: { "sports-highlights": "/v1/", "sports-rapid-highlights": "/v1/", "sports-rapid-replays": "/v1/" },
 };
 
 const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER, rapidapi: RAPIDAPI };

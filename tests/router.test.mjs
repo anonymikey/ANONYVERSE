@@ -199,6 +199,12 @@ test("RapidAPI football highlights use server-side auth and the free feed mappin
   assert.match(requested, /free-football-soccer-videos\.p\.rapidapi\.com\/v1\/$/); assert.equal(headers["X-RapidAPI-Key"], "rapid-test-key"); assert.equal(headers["X-RapidAPI-Host"], RAPIDAPI.rapidHost);
   globalThis.fetch = original;
 });
+test("RapidAPI-only Sports tabs use dedicated highlight and replay operations", () => {
+  assert.equal(RAPIDAPI.ops["sports-rapid-highlights"], "/v1/");
+  assert.equal(RAPIDAPI.ops["sports-rapid-replays"], "/v1/");
+  assert.equal(XCASPER.ops["sports-rapid-highlights"], undefined);
+  assert.equal(XCASPER.ops["sports-rapid-replays"], undefined);
+});
 test("XCasper sports stream playlists are returned as HLS sources", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async () => new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200 });

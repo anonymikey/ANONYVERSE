@@ -289,7 +289,6 @@ function viewSports(root) {
   root.innerHTML = `<section class="sports-discovery"><div><span class="tag">MATCH CENTRE</span><h2>Highlights and replays</h2><p>Find a game by team or league, then watch its best moments or replay.</p></div><form class="sports-search" id="sportsSearch"><input name="q" type="search" placeholder="Search teams, games or leagues" aria-label="Search sports games"><button class="btn red" type="submit">Search</button></form></section><div class="tabs sports-tabs" id="sportsTabs"></div><section class="sec"><h3 id="sportsHeading">Latest highlights</h3><div class="grid land" id="sportsGrid"></div><p class="msg" id="sportsMsg"></p></section><section class="sec" id="previousSports"><h3>Previous games</h3><div class="row" id="previousSportsRow"></div></section>`;
   const grid = $("#sportsGrid"), msg = $("#sportsMsg"), previous = $("#previousSports"), previousRow = $("#previousSportsRow"), form = $("#sportsSearch"), tabs = $("#sportsTabs");
   let mode = "highlights", query = "", seq = 0, all = [], previousItems = [];
-  const dateFor = (daysAgo) => { const d = new Date(Date.now() - daysAgo * 86400000); return d.toISOString().slice(0, 10); };
   const unique = (items) => { const seen = new Set(); return items.filter((x) => { const k = `${x.id}|${x.title}`; if (!x.id || seen.has(k)) return false; seen.add(k); return true; }); };
   const matches = (it) => !query || `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam} ${it.sportType}`.toLowerCase().includes(query);
   const paint = () => {
@@ -301,16 +300,15 @@ function viewSports(root) {
   };
   const load = async () => {
     const token = ++seq; grid.innerHTML = sks(10); msg.textContent = ""; previous.hidden = true;
-    const dates = [0, 1, 2, 3, 4, 5, 6].map(dateFor);
     try {
       const requests = mode === "highlights"
-        ? [getBrowse({ s: "sports-highlights", page: 1 }), getBrowse({ s: "sports-highlights-banner-feed", page: 1 }), ...dates.map((date) => getBrowse({ s: "sports-replays", date }))]
-        : mode === "replays" ? dates.map((date) => getBrowse({ s: "sports-replays", date }))
+        ? [getBrowse({ s: "sports-rapid-highlights", page: 1 })]
+        : mode === "replays" ? [getBrowse({ s: "sports-rapid-replays", page: 1 })]
         : [getBrowse({ s: mode === "live" ? "sports-live" : "sports-today" })];
       const results = await Promise.allSettled(requests); if (token !== seq) return;
       const lists = results.filter((r) => r.status === "fulfilled").map((r) => r.value.items || []);
-      all = unique(mode === "highlights" ? [...(lists[0] || []), ...(lists[1] || [])] : lists[0] || []);
-      previousItems = unique(lists.slice(mode === "highlights" ? 2 : 0).flat()).filter((it) => !all.some((x) => x.id === it.id));
+      all = unique(lists[0] || []);
+      previousItems = mode === "highlights" ? all.slice(12) : [];
       if (mode === "replays") all = unique(lists.flat());
       if (mode === "live") all = all.filter((it) => it.live);
       if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));
