@@ -88,6 +88,10 @@ test("ScoreBat-style nested embeds normalize as iframe highlights", () => {
   const it = normSport(list[0]);
   assert.equal(it.title, "Arsenal - City"); assert.equal(it.media, "https://www.scorebat.com/embed/abc/"); assert.equal(it.embed, true); assert.equal(it.highlight, true);
 });
+test("ScoreBat highlight playback prefers video embed over match-page embed", () => {
+  const list = pickSportList([{ title: "Atletico Madrid - Athletic Bilbao", embed: '<iframe src="https://www.scorebat.com/embed/g/match/"></iframe>', videos: [{ title: "Highlights", embed: '<iframe src="https://www.scorebat.com/embed/v/video/"></iframe>' }] }]);
+  assert.equal(normSport(list[0]).media, "https://www.scorebat.com/embed/v/video/");
+});
 test("deprecated RapidAPI raw arrays normalize top-level ScoreBat embeds", () => {
   const list = pickSportList([{ title: "Angers - PSG", competition: { name: "FRANCE: Ligue 1" }, embed: '<iframe src="https://www.scorebat.com/embed/legacy/"></iframe>', thumbnail: "https://img.example/legacy.jpg", date: "2026-04-25T17:00:00+0000" }]);
   const it = normSport(list[0]);

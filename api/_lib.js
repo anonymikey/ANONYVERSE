@@ -87,7 +87,7 @@ export function normSport(x) {
   const awayScore = score?.away ?? score?.awayScore ?? x.awayScore ?? x.awayGoals ?? awayObj?.score ?? x.teamMatchInfo2?.score;
   const startTime = findKey(x, ["startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? "";
   const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
-  const embedHtml = x.embed || x.videos?.find?.((v) => v?.embed)?.embed || "";
+  const embedHtml = x.videos?.find?.((v) => v?.embed)?.embed || x.embed || "";
   const embedUrl = typeof embedHtml === "string" ? (embedHtml.match(/\bsrc=["']([^"']+)["']/i)?.[1] || (/^https?:\/\//i.test(embedHtml) ? embedHtml : "")) : "";
   const media = typeof x.media === "string" ? x.media : x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.playPath || x.streamPath || x.liveSourceUrl || embedUrl || findUrl(x, /proxy|m3u8|hls|stream|media|play|video|url/i) || "";
   const homeArt = x.homeLogo ?? homeObj?.logo ?? homeObj?.avatar ?? homeObj?.image;
