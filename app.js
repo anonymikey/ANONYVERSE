@@ -287,6 +287,26 @@ function viewMusic(root) {
 }
 function viewSports(root) {
   root.innerHTML = `<section class="sports-discovery"><div><span class="tag">MATCH CENTRE</span><h2>Official football moments</h2><p>Highlights and replays from league broadcasters and verified club channels, with the story around every match.</p></div><form class="sports-search" id="sportsSearch"><input name="q" type="search" placeholder="Search teams, games or leagues" aria-label="Search sports games"><button class="btn red" type="submit">Search</button></form></section><div class="tabs sports-tabs" id="sportsTabs"></div><section class="sports-rail sports-rail-top" aria-label="Trending football and latest highlights"><div class="rail-heading"><span class="tag">TOP LEAGUES FIRST</span><h3>Trending teams and competitions</h3></div><div class="rail-window"><div class="rail-track rail-left" id="sportsTopTrack"></div></div></section><section class="sec"><h3 id="sportsHeading">Latest official highlights</h3><div class="grid land" id="sportsGrid"></div><p class="msg" id="sportsMsg"></p><button class="btn ghost sports-older" id="sportsOlder" hidden>Load older results</button></section><section class="sports-rail sports-rail-bottom"><div class="rail-heading"><span class="tag">JUST IN</span><h3>Latest highlights and replays</h3></div><div class="rail-window"><div class="rail-track rail-right" id="sportsBottomTrack"></div></div></section><section class="sec" id="previousSports"><h3>More official match moments</h3><div class="row" id="previousSportsRow"></div></section><section class="sports-support" id="sportsSupport"><div class="support-heading"><span class="tag">THE FULL STORY</span><h3>Reactions, interviews and analysis</h3><p>Hear from the clubs, managers and official football channels after the final whistle.</p></div><div class="support-grid"><article class="support-section"><h4>Post-match interviews</h4><div class="row" id="sportsInterviews"></div><p class="msg" id="sportsInterviewsMsg"></p></article><article class="support-section"><h4>Reactions and analysis</h4><div class="row" id="sportsReactions"></div><p class="msg" id="sportsReactionsMsg"></p></article></div></section>`;
+  root.insertAdjacentHTML("beforeend", `<section class="sports-data-explorer" aria-labelledby="sportsDataTitle"><div class="sports-data-intro"><span class="tag">GOAL API DATA</span><h3 id="sportsDataTitle">Explore the football database</h3><p>Browse competitions, teams, players, coaches, fixtures, results, standings, scorers, videos and news.</p></div><form class="sports-data-form" id="sportsDataForm"><label>Data type<select id="sportsDataOp"><option value="goal-countries">Countries</option><option value="goal-country-detail">Country profile</option><option value="goal-country-leagues">Country leagues</option><option value="goal-leagues">Leagues</option><option value="goal-league-detail">League profile</option><option value="goal-teams">Teams</option><option value="goal-players">Players by team</option><option value="goal-coaches">Coaches</option><option value="goal-player-search">Players</option><option value="goal-coach-search">Coaches</option><option value="goal-results-today">Today’s results</option><option value="goal-results-yesterday">Yesterday’s results</option><option value="goal-results-high-scoring">High-scoring results</option><option value="goal-results-stats">Results summary</option><option value="goal-results">Recent results</option><option value="goal-news">Football news</option><option value="goal-videos">Recent highlights</option><option value="goal-standings">League standings</option><option value="goal-standings-home">Home standings</option><option value="goal-standings-away">Away standings</option><option value="goal-standings-form">Form table</option><option value="goal-standings-zones">Promotion and relegation zones</option><option value="goal-league-scorers">League top scorers</option><option value="goal-league-teams">League teams</option><option value="goal-league-fixtures">League fixtures</option><option value="goal-team-detail">Team profile</option><option value="goal-team-players">Team squad</option><option value="goal-team-fixtures">Team fixtures</option><option value="goal-team-results">Team results</option><option value="goal-team-stats">Team statistics</option><option value="goal-team-upcoming">Team upcoming fixtures</option><option value="goal-player-detail">Player profile</option><option value="goal-player-stats">Player statistics</option><option value="goal-player-compare">Compare players</option><option value="goal-player-top">Top players by stat</option><option value="goal-coach-detail">Coach profile</option><option value="goal-coach-country">Coaches by country</option><option value="goal-coach-team">Team coach</option><option value="goal-fixtures-date">Fixtures by date</option><option value="goal-results-date">Results by date</option><option value="goal-results-league">Results by league</option><option value="goal-results-team">Results by team</option><option value="goal-videos-match">Match highlights</option><option value="goal-videos-league">League highlights</option><option value="goal-videos-date">Highlights by date</option><option value="goal-news-team">Team news</option><option value="goal-news-league">League news</option><option value="goal-news-match">Match news</option></select></label><label>Search term, date or ID<input id="sportsDataQuery" type="search" placeholder="e.g. Premier League, team ID, 2026-12-04" autocomplete="off"></label><button class="btn red" type="submit">Load data</button></form><div class="sports-data-output" id="sportsDataOutput" aria-live="polite"><p class="msg">Choose a data type to explore GOAL API’s football coverage.</p></div></section>`);
+  const dataForm = $("#sportsDataForm"), dataOp = $("#sportsDataOp"), dataQuery = $("#sportsDataQuery"), dataOutput = $("#sportsDataOutput");
+  dataForm.onsubmit = async (event) => {
+    event.preventDefault();
+    const op = dataOp.value, value = dataQuery.value.trim(), noValue = new Set(["goal-countries", "goal-fixtures", "goal-results-stats", "goal-results-today", "goal-results-yesterday", "goal-results-high-scoring", "goal-results", "goal-news", "goal-videos"]);
+    dataOutput.innerHTML = `<div class="sport-loading"><i></i><i></i><i></i><span>Loading football data…</span></div>`;
+    try {
+      const params = { op, page: 1, limit: 20 };
+      if (!noValue.has(op)) params.id = value;
+      if (["goal-leagues", "goal-teams", "goal-player-search", "goal-coach-search", "goal-coaches"].includes(op)) params.q = value;
+      if (op === "goal-coach-country") params.country = value;
+      if (op === "goal-players") params.teamId = value;
+      if (op === "goal-fixtures" && /^\d{4}-\d{2}-\d{2}$/.test(value)) { params.from = value; params.to = value; }
+      if (["goal-fixtures-date", "goal-results-date", "goal-videos-date"].includes(op)) params.date = value;
+      if (op === "goal-player-top") params.stat = value || "goals";
+      if (op === "goal-player-compare") params.ids = value;
+      const result = await api("/api/sports-detail", params);
+      dataOutput.innerHTML = `<div class="sports-data-provider">Data source: ${esc(result.provider || "GOAL API")}</div>${sportPayloadView(result.data, "")}`;
+    } catch (error) { dataOutput.innerHTML = `<p class="msg">Couldn’t load this dataset (${esc(error.message)}). Check the GOAL API key or try again after the quota resets.</p>`; }
+  };
   const grid = $("#sportsGrid"), msg = $("#sportsMsg"), previous = $("#previousSports"), previousRow = $("#previousSportsRow"), form = $("#sportsSearch"), tabs = $("#sportsTabs"), support = $("#sportsSupport"), topRail = $(".sports-rail-top"), bottomRail = $(".sports-rail-bottom"), topTrack = $("#sportsTopTrack"), bottomTrack = $("#sportsBottomTrack"), older = $("#sportsOlder");
   const supportRows = { interviews: $("#sportsInterviews"), reactions: $("#sportsReactions") }, supportMsgs = { interviews: $("#sportsInterviewsMsg"), reactions: $("#sportsReactionsMsg") };
   let mode = "highlights", query = "", seq = 0, all = [], previousItems = [], nextPageToken = "";
@@ -301,12 +321,12 @@ function viewSports(root) {
   const paint = () => {
     const source = unique(all).filter(matches), old = unique(previousItems).filter(matches);
     grid.innerHTML = ""; source.forEach((it) => grid.append(card(it)));
-    msg.textContent = source.length ? "" : `No ${mode === "replays" ? "replays" : mode === "live" ? "live games" : mode === "upcoming" ? "upcoming games" : "highlights"} found${query ? ` for “${query}”` : " yet"}. Try another team or league.`;
+    msg.textContent = source.length ? "" : `No ${mode === "replays" ? "replays" : mode === "live" ? "live games" : mode === "upcoming" ? "upcoming games" : mode === "results" ? "results" : "highlights"} found${query ? ` for “${query}”` : " yet"}. Try another team or league.`;
     previousRow.innerHTML = ""; old.slice(0, 12).forEach((it) => previousRow.append(card(it)));
     previous.hidden = !old.length || mode !== "highlights";
   };
   const loadSupport = async () => {
-    if (mode === "live" || mode === "upcoming") { support.hidden = true; return; }
+    if (mode === "live" || mode === "upcoming" || mode === "results") { support.hidden = true; return; }
     support.hidden = false;
     Object.values(supportRows).forEach((row) => { row.innerHTML = sks(4); });
     Object.values(supportMsgs).forEach((node) => { node.textContent = ""; });
@@ -326,9 +346,9 @@ function viewSports(root) {
     const token = ++seq; if (!olderPage) { grid.innerHTML = sks(10); msg.textContent = ""; previous.hidden = true; nextPageToken = ""; } older.disabled = true;
     try {
       const requests = mode === "highlights"
-        ? [getBrowse({ s: "sports-youtube-highlights", q: query, page: 1, pageToken: olderPage ? nextPageToken : "" })]
-        : mode === "replays" ? [getBrowse({ s: "sports-youtube-replays", q: query, page: 1, pageToken: olderPage ? nextPageToken : "" })]
-        : [getBrowse({ s: mode === "live" ? "sports-live" : "sports-today" })];
+        ? [getBrowse({ s: "sports-highlights", q: query, page: 1, pageToken: olderPage ? nextPageToken : "" })]
+        : mode === "replays" ? [getBrowse({ s: "sports-replays", q: query, page: 1, pageToken: olderPage ? nextPageToken : "" })]
+        : [getBrowse({ s: mode === "live" ? "sports-live" : mode === "results" ? "sports-results-today" : "sports-today" })];
       const results = await Promise.allSettled(requests); if (token !== seq) return;
       const lists = results.filter((r) => r.status === "fulfilled").map((r) => r.value.items || []);
       const response = results.find((r) => r.status === "fulfilled")?.value || {};
@@ -338,17 +358,18 @@ function viewSports(root) {
       if (mode === "replays") all = unique(lists.flat());
       if (mode === "live") all = all.filter((it) => it.live);
       if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));
+      if (mode === "results") all = all.filter((it) => /finish|ended|complete/i.test(it.status || "") || it.score?.home != null || it.score?.away != null);
       const showRails = mode === "highlights" || mode === "replays";
       topRail.hidden = bottomRail.hidden = !showRails;
       if (showRails) renderRails(all);
       older.hidden = !showRails || !nextPageToken;
-      $("#sportsHeading").textContent = mode === "replays" ? "Recent official full-match replays" : mode === "live" ? "Live now" : mode === "upcoming" ? "Upcoming games" : query ? `Official highlights matching “${query}”` : "Latest official highlights";
+      $("#sportsHeading").textContent = mode === "replays" ? "Recent official full-match replays" : mode === "live" ? "Live now" : mode === "upcoming" ? "Upcoming games" : mode === "results" ? "Latest results" : query ? `Official highlights matching “${query}”` : "Latest official highlights";
       paint();
       if (!olderPage) await loadSupport();
     } catch (e) { if (token === seq) { grid.innerHTML = ""; msg.textContent = `Couldn’t load sports (${e.message}).`; } }
     finally { hideSplash(); older.disabled = false; }
   };
-  [["Live now", "live"], ["Upcoming", "upcoming"], ["Replays", "replays", "sports-replays"], ["Highlights", "highlights", "sports-highlights"]].forEach(([label, next, feature], i) => { const b = document.createElement("button"); b.className = "chip"; b.innerHTML = `<span>${label}</span>${featureBadge(feature)}`; b.onclick = () => { featureUse(feature); mode = next; query = form.q.value.trim().toLowerCase(); [...tabs.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); load(); }; b.setAttribute("aria-pressed", i === 0); tabs.append(b); });
+  [["Live now", "live"], ["Upcoming", "upcoming"], ["Results", "results"], ["Replays", "replays", "sports-replays"], ["Highlights", "highlights", "sports-highlights"]].forEach(([label, next, feature], i) => { const b = document.createElement("button"); b.className = "chip"; b.innerHTML = `<span>${label}</span>${featureBadge(feature)}`; b.onclick = () => { featureUse(feature); mode = next; query = form.q.value.trim().toLowerCase(); [...tabs.children].forEach((x) => x.setAttribute("aria-pressed", x === b)); load(); }; b.setAttribute("aria-pressed", i === 4); tabs.append(b); });
   older.onclick = () => { if (nextPageToken) load(true); };
   form.onsubmit = (e) => { e.preventDefault(); query = form.q.value.trim().toLowerCase(); load(); };
   load();
@@ -507,28 +528,50 @@ function sportSection(id, label, payload, kind) {
 async function openSportDetail(it) {
   const tok = ++dTok, when = sportWhen(it), score = sportScore(it), league = it.sub || "Sports";
   const stage = it.round || it.timeDesc || (it.live ? "In progress" : "Match centre");
-  box.innerHTML = `<div class="sport-detail-head ${it.live ? "is-live" : ""}"><div class="sport-hero-glow"></div><div class="sport-crest home"><span class="sport-team-orbit">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : `<b>${esc((it.homeTeam || "H")[0])}</b>`}</span><b>${esc(it.homeTeam || "Home")}</b></div><div class="sport-scoreboard"><span class="tag ${it.live ? "live-tag" : ""}">${it.live ? `<i></i>` : ""}${esc(it.live ? "LIVE NOW" : it.status || "MATCH")}</span><strong>${esc(score || "VS")}</strong><small>${esc(league)}${when ? " · " + esc(when) : ""}</small><span class="sport-hero-line"><i></i><b>${esc(stage)}</b><i></i></span></div><div class="sport-crest away"><span class="sport-team-orbit">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : `<b>${esc((it.awayTeam || "A")[0])}</b>`}</span><b>${esc(it.awayTeam || "Away")}</b></div></div><div class="sport-workspace"><div class="sport-meta"><span><small>League</small><b>${esc(league)}</b></span><span><small>Sport</small><b>${esc(it.sportType || "Football")}</b></span><span><small>Kickoff</small><b>${esc(when || it.timeDesc || "Time unavailable")}</b></span><span><small>Stage</small><b>${esc(stage)}</b></span></div><div class="actions" id="sportActions"></div><nav class="sport-detail-nav" aria-label="Match details sections"><button class="is-active" data-to="sportOverview">Overview</button><button data-to="sportStats">Stats</button><button data-to="sportEvents">Events</button><button data-to="sportLineup">Lineup</button><button data-to="sportTable">Table</button><button data-to="sportMore">More</button></nav><div class="sport-panels" id="sportPanels"><div class="sport-loading"><i></i><i></i><i></i><span>Loading match intelligence…</span></div></div></div>`;
+  box.innerHTML = `<div class="sport-detail-head ${it.live ? "is-live" : ""}"><div class="sport-hero-glow"></div><div class="sport-crest home"><span class="sport-team-orbit">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : `<b>${esc((it.homeTeam || "H")[0])}</b>`}</span><b>${esc(it.homeTeam || "Home")}</b></div><div class="sport-scoreboard"><span class="tag ${it.live ? "live-tag" : ""}">${it.live ? `<i></i>` : ""}${esc(it.live ? "LIVE NOW" : it.status || "MATCH")}</span><strong>${esc(score || "VS")}</strong><small>${esc(league)}${when ? " · " + esc(when) : ""}</small><span class="sport-hero-line"><i></i><b>${esc(stage)}</b><i></i></span></div><div class="sport-crest away"><span class="sport-team-orbit">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : `<b>${esc((it.awayTeam || "A")[0])}</b>`}</span><b>${esc(it.awayTeam || "Away")}</b></div></div><div class="sport-workspace"><div class="sport-meta"><span><small>League</small><b>${esc(league)}</b></span><span><small>Sport</small><b>${esc(it.sportType || "Football")}</b></span><span><small>Kickoff</small><b>${esc(when || it.timeDesc || "Time unavailable")}</b></span><span><small>Stage</small><b>${esc(stage)}</b></span></div><div class="actions" id="sportActions"></div><nav class="sport-detail-nav" aria-label="Match details sections"><button class="is-active" data-to="sportOverview" aria-pressed="true">Overview</button><button data-to="sportStats" aria-pressed="false">Stats</button><button data-to="sportEvents">Events</button><button data-to="sportLineup">Lineups</button><button data-to="sportTable">Table</button><button data-to="sportH2H">Head to head</button><button data-to="sportCards">Cards</button><button data-to="sportSubs">Substitutions</button><button data-to="sportCommentary">Commentary</button><button data-to="sportScorers">Top scorers</button><button data-to="sportHighlights">Highlights</button><button data-to="sportNews">News</button></nav><div class="sport-panels" id="sportPanels"><div class="sport-loading"><i></i><i></i><i></i><span>Loading match intelligence…</span></div></div></div>`;
   showD(dlg); const A = $("#sportActions"), B = $("#sportPanels");
   const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (it.live ? " Watch live" : " Open stream"); play.disabled = !it.id || (!it.media && !it.live); play.onclick = () => { dlg.close(); openPlayer(it); };
   const share = document.createElement("button"); share.className = "btn ghost"; share.innerHTML = ico("share", 18) + " Share"; share.onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast("Match link copied"); } catch { toast("Copy is unavailable"); } };
   A.append(play, share);
-  box.querySelectorAll(".sport-detail-nav button").forEach((b) => b.onclick = () => { box.querySelectorAll(".sport-detail-nav button").forEach((x) => x.classList.toggle("is-active", x === b)); document.getElementById(b.dataset.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); });
   const jobs = [
     ["sportOverview", "Match overview", "sports-match-detail", "overview", it.id],
     ["sportStats", "Statistics", "sports-match-stats", "stats", it.id],
     ["sportEvents", "Events timeline", "sports-match-events", "events", it.id],
     ["sportLineup", "Lineups", "sports-match-lineup", "lineup", it.id],
+    ["sportTable", "League standings", "sports-league-standings", "table", it.leagueId],
     ["sportH2H", "Head-to-head", "sports-match-head2head", "h2h", it.id],
-    ["sportFlow", "Match flow", "sports-match-flow", "events", it.id],
-    ["sportTable", "League table", "sports-league-standings", "table", it.leagueId],
-    ["sportHighlights", "Highlights", "sports-match-highlights", "highlights", it.id],
-    ["sportResources", "Match resources", "sports-mobile-match-resources", "resources", it.id],
-    ["sportNews", "Sports news", "sports-news", "news", ""],
-  ].filter(([, , op, , id]) => id || op === "sports-news");
-  const results = await Promise.allSettled(jobs.map(([, , op, , id]) => api("/api/sports-detail", { op, id, p: it.p || "", sportType: it.sportType || "football", date: sportDate(it), page: 1 })));
-  if (tok !== dTok || !dlg.open) return; B.innerHTML = "";
-  results.forEach((r, i) => { if (r.status === "fulfilled" && r.value?.data) { const [id, label, , kind] = jobs[i]; B.insertAdjacentHTML("beforeend", sportSection(id, label, r.value.data, kind)); } });
-  if (!B.children.length) B.innerHTML = `<p class="msg">Detailed sports data is not available right now.</p>`;
+    ["sportCards", "Match cards", "goal-fixture-cards", "cards", it.id],
+    ["sportSubs", "Substitutions", "goal-fixture-subs", "events", it.id],
+    ["sportCommentary", "Live commentary", "goal-fixture-commentary", "events", it.id],
+    ["sportScorers", "League top scorers", "goal-league-scorers", "scorers", it.leagueId],
+    ["sportHighlights", "Match highlights", "sports-match-highlights", "highlights", it.id],
+    ["sportNews", "Football news", "sports-news", "news", ""],
+  ];
+  const loaded = new Map(); let selectedSection = "sportOverview";
+  const loadSection = async (sectionId) => {
+    if (tok !== dTok || !dlg.open) return;
+    selectedSection = sectionId;
+    if (loaded.has(sectionId)) { B.innerHTML = loaded.get(sectionId); return; }
+    const job = jobs.find(([id]) => id === sectionId);
+    if (!job) return;
+    const [, label, op, kind, id] = job;
+    if (!id && op !== "sports-news") { B.innerHTML = `<p class="msg">This match does not include the league or team ID needed for ${esc(label.toLowerCase())}.</p>`; return; }
+    B.innerHTML = `<div class="sport-loading"><i></i><i></i><i></i><span>Loading ${esc(label.toLowerCase())}…</span></div>`;
+    try {
+      const result = await api("/api/sports-detail", { op, id, p: it.p || "", sportType: it.sportType || "football", date: sportDate(it), page: 1, team1Id: it.homeTeamId || "", team2Id: it.awayTeamId || "", q: `${it.homeTeam || ""} ${it.awayTeam || ""} ${league}` });
+      if (tok !== dTok || !dlg.open || selectedSection !== sectionId) return;
+      const content = sportSection(sectionId, `${label} · ${result.provider === "goalapi" ? "GOAL API" : result.provider || "sports data"}`, result.data, kind);
+      loaded.set(sectionId, content); B.innerHTML = content;
+    } catch (error) {
+      if (tok === dTok && dlg.open && selectedSection === sectionId) B.innerHTML = `<p class="msg">Couldn’t load ${esc(label.toLowerCase())} (${esc(error.message)}).</p>`;
+    }
+  };
+  box.querySelectorAll(".sport-detail-nav button").forEach((button) => button.onclick = () => {
+    box.querySelectorAll(".sport-detail-nav button").forEach((item) => item.classList.toggle("is-active", item === button));
+    selectedSection = button.dataset.to;
+    loadSection(selectedSection);
+  });
+  loadSection("sportOverview");
 }
 function renderDetail(it, d) {
   const seasons = d.seasons || [], series = seasons.length > 0 || isSeriesT(it) || it.k === "anime";

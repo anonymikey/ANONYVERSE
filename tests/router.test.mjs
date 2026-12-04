@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x";
+process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; delete process.env.GOAL_API_KEY;
 globalThis.fetch = async (u) => {
   u = String(u);
   if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
@@ -21,7 +21,7 @@ const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
-const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, YOUTUBE } = await import("../api/_providers.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
@@ -305,4 +305,45 @@ test("YouTube sports ranking keeps variety while prioritizing official channels"
   globalThis.fetch = old;
   assert.deepEqual(r.items.slice(0, 2).map((x) => x.id), ["official-1", "club-1"]);
   assert.deepEqual(new Set(r.items.map((x) => x.id)), new Set(["official-1", "club-1", "random-1", "interview-1"]));
+});
+
+test("GOAL API requests use bearer auth and normalize fixture fields", async () => {
+  process.env.GOAL_API_KEY = "goal-api-test-key";
+  const old = globalThis.fetch; let requested = "", authorization = "";
+  globalThis.fetch = async (url, options) => {
+    requested = String(url); authorization = options.headers.Authorization;
+    return Response.json({ success: true, data: [{ id: "goal-match-1", matchStatus: "LIVE", matchElapsed: 61, kickoffUtc: "2026-12-04T18:00:00Z", homeTeamName: "Arsenal", awayTeamName: "Chelsea", homeTeamId: "team-a", awayTeamId: "team-b", homeTeamScore: "2", awayTeamScore: "1", leagueName: "Premier League", leagueId: "league-1" }] }, { headers: { "X-RateLimit-Remaining": "12" } });
+  };
+  const payload = await callProvider(GOALAPI, "sports-live", {}, new Request("https://anonyverse.com/"));
+  const match = normSport(payload.data[0]); globalThis.fetch = old;
+  assert.equal(new URL(requested).origin + new URL(requested).pathname, "https://api.goal-api.com/v1/fixtures/live");
+  assert.equal(authorization, "Bearer goal-api-test-key");
+  assert.equal(match.title, "Arsenal vs Chelsea"); assert.equal(match.live, true);
+  assert.deepEqual(match.score, { home: "2", away: "1" }); assert.equal(match.homeTeamId, "team-a");
+});
+
+test("GOAL API stops at 1,000 requests and video fallback moves to YouTube", async () => {
+  process.env.GOAL_API_KEY = "goal-api-test-key"; process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const today = new Date().toISOString().slice(0, 10), usageKey = `anv:goalapi:usage:${today}`;
+  const [usage] = await kv([["HGETALL", usageKey]]);
+  await kv([["HINCRBY", usageKey, "requests", 1000 - Number(usage?.[1] || 0)]]);
+  let upstreamCalls = 0; const old = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.includes("googleapis.com")) {
+      upstreamCalls++;
+      return Response.json({ items: [{ id: { videoId: "fallback-video" }, snippet: { title: "Chelsea match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/fallback-video/default.jpg" } } } }] });
+    }
+    if (target.includes("movieapi.xcasper.space") && target.endsWith("/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "backup-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
+    return new Response("{}", { status: 404 });
+  };
+  const { goalApiBudgetExhausted } = await import("../api/_providers.js");
+  assert.equal(await goalApiBudgetExhausted(), true);
+  await assert.rejects(() => callProvider(GOALAPI, "sports-live", {}, new Request("https://anonyverse.com/")), /budget reached/);
+  assert.equal(upstreamCalls, 0);
+  const highlights = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-highlights&q=Chelsea"))).json();
+  const live = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-live"))).json();
+  globalThis.fetch = old;
+  assert.equal(highlights.items[0].id, "fallback-video"); assert.equal(highlights.items[0].p, "youtube");
+  assert.equal(live.items[0].p, "xcasper");
 });

@@ -23,7 +23,7 @@ export function pickList(d, depth = 0) {
 export function pickSportList(d, depth = 0) {
   if (depth > 5 || d == null) return [];
   if (Array.isArray(d)) {
-    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || x.thumbnail || x.embed || x.videos || x.snippet?.title || x.id?.videoId || /highlight/i.test(String(x.type || ""))));
+    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.homeTeamName || x.awayTeamName || x.matchStatus || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || x.thumbnail || x.embed || x.videos || x.snippet?.title || x.id?.videoId || /highlight/i.test(String(x.type || ""))));
     if (matches.length) return matches;
     for (const x of d) { const found = pickSportList(x, depth + 1); if (found.length) return found; }
     return [];
@@ -83,11 +83,11 @@ export function normSport(x) {
   const home = nameOf(homeObj) || String(findKey(x, ["homeTeamName", "homeName", "teamAName"]) ?? "");
   const away = nameOf(awayObj) || String(findKey(x, ["awayTeamName", "awayName", "teamBName"]) ?? "");
   const league = nameOf(x.league ?? x.competition ?? x.tournament) || String(findKey(x, ["leagueName", "competitionName", "tournamentName"]) ?? ytSnippet.channelTitle ?? "");
-  const status = String(findKey(x, ["status", "matchStatus", "state", "matchState", "statusLive"]) ?? "");
+  const status = String(findKey(x, ["matchStatus", "status", "state", "matchState", "statusLive"]) ?? "");
   const score = x.score ?? x.result ?? {};
-  const homeScore = score?.home ?? score?.homeScore ?? x.homeScore ?? x.homeGoals ?? homeObj?.score ?? x.teamMatchInfo1?.score;
-  const awayScore = score?.away ?? score?.awayScore ?? x.awayScore ?? x.awayGoals ?? awayObj?.score ?? x.teamMatchInfo2?.score;
-  const startTime = findKey(x, ["startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? ytSnippet.publishedAt ?? "";
+  const homeScore = score?.home ?? score?.homeScore ?? x.homeTeamScore ?? x.homeScore ?? x.homeGoals ?? homeObj?.score ?? x.teamMatchInfo1?.score;
+  const awayScore = score?.away ?? score?.awayScore ?? x.awayTeamScore ?? x.awayScore ?? x.awayGoals ?? awayObj?.score ?? x.teamMatchInfo2?.score;
+  const startTime = findKey(x, ["kickoffUtc", "startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? ytSnippet.publishedAt ?? "";
   const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
   const embedHtml = x.videos?.find?.((v) => v?.embed)?.embed || x.embed || "";
   const embedUrl = typeof embedHtml === "string" ? (embedHtml.match(/\bsrc=["']([^"']+)["']/i)?.[1] || (/^https?:\/\//i.test(embedHtml) ? embedHtml : "")) : "";
@@ -100,10 +100,11 @@ export function normSport(x) {
     || (!status && /live|living|ongoing|progress/i.test(String(x.statusLive || "")));
   return {
     k: "sport", id: String(x.matchId ?? (ytId || undefined) ?? (typeof x.id === "string" ? x.id : undefined) ?? x.resourceId ?? x.videoId ?? x.sort ?? x.title ?? ""), homeTeam: home, awayTeam: away,
+    homeTeamId: String(x.homeTeamId ?? homeObj?.id ?? ""), awayTeamId: String(x.awayTeamId ?? awayObj?.id ?? ""),
     title: home && away ? `${home} vs ${away}` : x.title ?? x.name ?? ytSnippet.title ?? "Match",
-    sub: league, leagueId: String(x.leagueId ?? x.league?.id ?? x.competition?.id ?? x.tournament?.id ?? ""), status, live, sportType: String(x.sportType ?? x.type ?? ""), playType: String(x.playType ?? ""), timeDesc: String(x.timeDesc ?? ""), round: String(x.round ?? x.matchRound ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
+    sub: league, leagueId: String(x.leagueId ?? x.league?.id ?? x.competition?.id ?? x.tournament?.id ?? ""), status, live, sportType: String(x.sportType ?? x.type ?? "Football"), playType: String(x.playType ?? ""), timeDesc: String(x.timeDesc ?? (x.matchElapsed ? `${x.matchElapsed}′` : x.matchPeriod ?? "")), round: String(x.round ?? x.matchRound ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
     score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
-    poster, homeArt: img(homeArt), awayArt: img(awayArt), leagueArt: img(leagueArt),
+    poster, homeArt: img(x.homeTeamLogo ?? homeArt), awayArt: img(x.awayTeamLogo ?? awayArt), leagueArt: img(x.leagueLogo ?? leagueArt),
     media, embed: Boolean(embedUrl || ytId), highlight: Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || embedUrl || ytId || /highlight|replay/i.test(`${x.type || ""} ${ytSnippet.title || ""}`)), type: "sport",
   };
 }
