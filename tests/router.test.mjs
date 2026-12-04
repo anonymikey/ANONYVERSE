@@ -293,6 +293,15 @@ test("YouTube search items normalize to official iframe sports cards", () => {
   assert.equal(it.sub, "Premier League");
 });
 
+test("YouTube search retries a transient upstream 502 once", async () => {
+  process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const old = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async () => ++calls === 1 ? new Response("temporarily unavailable", { status: 502 }) : Response.json({ items: [] });
+  await callProvider(YOUTUBE, "sports-youtube-highlights", { q: "Arsenal highlights" }, new Request("https://anonymiketech.com"));
+  globalThis.fetch = old;
+  assert.equal(calls, 2);
+});
+
 test("YouTube sports browse routes q to the dedicated operation", async () => {
   const old = globalThis.fetch;
   let seen;
@@ -301,6 +310,20 @@ test("YouTube sports browse routes q to the dedicated operation", async () => {
   globalThis.fetch = old;
   assert.match(new URL(seen).searchParams.get("q"), /Chelsea highlights/);
   assert.equal(r.items[0].media, "https://www.youtube.com/embed/v1?autoplay=1&rel=0");
+});
+
+test("sports highlights accept usable YouTube items even when another item has no poster", async () => {
+  process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const old = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ items: [
+    { id: { videoId: "usable-video" }, snippet: { title: "Match highlights", channelTitle: "Premier League", publishedAt: "2026-12-04T10:00:00Z", thumbnails: { high: { url: "https://img.youtube.com/vi/usable-video/hqdefault.jpg" } } } },
+    { id: { videoId: "missing-poster" }, snippet: { title: "Match highlights", channelTitle: "Premier League", publishedAt: "2026-12-03T10:00:00Z", thumbnails: {} } },
+  ] });
+  const response = await browse(new Request("https://anonyverse.com/api/browse?s=sports-highlights&q=Arsenal"));
+  globalThis.fetch = old;
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.items[0].id, "usable-video");
 });
 
 test("YouTube sports highlights prioritize latest uploads and keep the full feed", async () => {

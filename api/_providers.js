@@ -178,7 +178,15 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   }
   if (p.origin) { const site = process.env.SITE_URL || (request ? new URL(request.url).origin : ""); if (site) { headers.Origin = site.replace(/\/$/, ""); headers.Referer = headers.Origin + "/"; } }
   if (p.id === "goalapi") await reserveGoalApiRequest();
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), cache: "no-store", redirect: "follow" });
+  let res;
+  for (let attempt = 0; attempt < (p.id === "youtube" ? 2 : 1); attempt++) {
+    try {
+      res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), cache: "no-store", redirect: "follow" });
+      if (!(p.id === "youtube" && res.status >= 500 && res.status <= 504 && attempt === 0)) break;
+    } catch (error) {
+      if (p.id !== "youtube" || attempt > 0) throw error;
+    }
+  }
   if (p.id === "goalapi" && res.headers.get("x-ratelimit-remaining") === "0") await blockGoalApiForToday();
   if (!res.ok) {
     const d = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160);
