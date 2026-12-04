@@ -17,12 +17,10 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
     const preferred = [...eligible.filter((p) => p.id === "goalapi"), ...list, ...d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean), ...eligible];
     list = [...new Map(preferred.map((provider) => [provider.id, provider])).values()];
   }
-  if (domain === "sports" && await goalApiBudgetExhausted()) {
-    list = list.filter((p) => p.id !== "goalapi");
-    if (["sports-highlights", "sports-replays", "sports-match-highlights"].includes(op)) {
-      const youtubeIndex = list.findIndex((p) => p.id === "youtube");
-      if (youtubeIndex > 0) list.unshift(...list.splice(youtubeIndex, 1));
-    }
+  if (domain === "sports" && await goalApiBudgetExhausted()) list = list.filter((p) => p.id !== "goalapi");
+  if (domain === "sports" && ["sports-highlights", "sports-replays", "sports-youtube-highlights", "sports-youtube-replays"].includes(op) && process.env.YOUTUBE_API_KEY?.trim()) {
+    const youtubeIndex = list.findIndex((p) => p.id === "youtube");
+    if (youtubeIndex > 0) list.unshift(...list.splice(youtubeIndex, 1));
   }
   if (d.mode === "auto" && prefer) { const i = list.findIndex((p) => p.id === prefer); if (i > 0) list.unshift(...list.splice(i, 1)); }
   const keep = list.filter((p) => !skip.includes(p.id)); if (keep.length) list = keep;
@@ -46,7 +44,10 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   return { cfg, mode: d.mode, list, tried, call, done };
 }
 
-const summary = () => "All stream sources failed. Please try again or choose another title.";
+const summary = (tried = []) => {
+  const errors = tried.filter((item) => item.error && item.error !== "returned no results").map((item) => `${item.id}: ${item.error}`);
+  return errors.length ? `Sports sources failed (${errors.slice(0, 3).join("; ")}). Please try again shortly.` : "All stream sources returned no results. Try another team or league.";
+};
 // List operations: first provider that answers with data wins (auto/manual), or combine every provider (merge).
 export async function runList(request, domain, op, vars, { prefer, skip, accept } = {}) {
   const S = await session(request, domain, op, { prefer, skip }); let empty = null;

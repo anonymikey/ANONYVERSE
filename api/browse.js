@@ -57,7 +57,7 @@ export async function GET(request) {
     const r = await runList(request, m.d, op, vars, { accept: (d) => {
       if (m.k !== "sport") return pickList(d).length > 0;
       const candidates = youtubeOp ? youtubeItems(op, d) : pickSportList(d);
-      if (op === "sports-highlights") return candidates.length > 0 && candidates.every((item) => { const highlight = normSport(item); return highlight.highlight && highlight.media && highlight.poster; });
+      if (op === "sports-highlights") return candidates.some((item) => { const highlight = normSport(item); return highlight.highlight && highlight.media && highlight.poster; });
       return candidates.length > 0;
     } });
     const items = [], seen = new Set();
