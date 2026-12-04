@@ -14,11 +14,14 @@ const trustedFootballChannel = (title) => {
 const youtubeCategory = (op, item) => {
   const text = `${item?.snippet?.title || ""} ${item?.snippet?.description || ""}`.toLowerCase();
   if (op === "sports-youtube-support") return /reaction|interview|press conference|post[- ]match|analysis|review|inside|tunnel|manager speaks/.test(text);
-  if (op === "sports-youtube-replays") return /full match|full game|match replay|extended replay|90 in 90|complete match|replay/.test(text);
+  if (["sports-replays", "sports-youtube-replays"].includes(op)) return /full match|full game|match replay|extended replay|90 in 90|complete match|replay/.test(text);
   return /highlight|highlights|goals|best moments|matchday|extended/.test(text);
 };
 const youtubeItems = (op, data) => {
   return pickSportList(data).sort((a, b) => {
+    const published = (item) => Date.parse(item?.snippet?.publishedAt || item?.publishedAt || item?.date || "") || 0;
+    const newest = published(b) - published(a);
+    if (newest) return newest;
     const official = Number(trustedFootballChannel(b?.snippet?.channelTitle)) - Number(trustedFootballChannel(a?.snippet?.channelTitle));
     if (official) return official;
     return Number(youtubeCategory(op, b)) - Number(youtubeCategory(op, a));
@@ -26,7 +29,7 @@ const youtubeItems = (op, data) => {
 };
 const youtubeQuery = (op, raw) => {
   const q = String(raw || "").trim();
-  if (op === "sports-youtube-replays") return q ? `${q} full match` : "football full match replay";
+  if (["sports-replays", "sports-youtube-replays"].includes(op)) return q ? `${q} full match` : "football full match replay";
   if (op === "sports-youtube-support") return q ? `${q} football` : "football post match interview reaction analysis";
   return q ? `${q} highlights` : "football match highlights";
 };
@@ -39,7 +42,8 @@ export async function GET(request) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : new Date().toISOString().slice(0, 10);
   let op, vars = { page, date };
   const youtubeOp = ["sports-youtube-highlights", "sports-youtube-replays", "sports-youtube-support"].includes(p.get("s"));
-  if (youtubeOp) { op = p.get("s"); vars = { q: youtubeQuery(op, p.get("q")).slice(0, 350), pageToken: (p.get("pageToken") || "").slice(0, 200), page }; }
+  const videoOp = ["sports-highlights", "sports-replays"].includes(p.get("s"));
+  if (youtubeOp || videoOp) { op = p.get("s"); vars = { q: youtubeQuery(op, p.get("q")).slice(0, 350), pageToken: (p.get("pageToken") || "").slice(0, 200), page, date, limit: 24, offset: (page - 1) * 24 }; }
   else if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
@@ -50,17 +54,24 @@ export async function GET(request) {
   const m = OPS[op];
   if (!m || m.k === "raw") return json({ error: "Unknown section" }, 400);
   try {
-    const r = await runList(request, m.d, op, vars, { accept: (d) => (m.k === "sport" ? (youtubeOp ? youtubeItems(op, d) : pickSportList(d)) : pickList(d)).length > 0 });
+    const r = await runList(request, m.d, op, vars, { accept: (d) => {
+      if (m.k !== "sport") return pickList(d).length > 0;
+      const candidates = youtubeOp ? youtubeItems(op, d) : pickSportList(d);
+      if (op === "sports-highlights") return candidates.length > 0 && candidates.every((item) => { const highlight = normSport(item); return highlight.highlight && highlight.media && highlight.poster; });
+      return candidates.length > 0;
+    } });
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
-      for (const x of (m.k === "sport" ? (youtubeOp ? youtubeItems(op, data) : pickSportList(data)) : pickList(data))) {
+      for (const x of (m.k === "sport" ? (youtubeOp || prov.id === "youtube" ? youtubeItems(op, data) : pickSportList(data)) : pickList(data))) {
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
+        if (op === "sports-highlights" && (!it.highlight || !it.media || !it.poster)) continue;
         if (!(it.id || it.slug)) continue;
         const key = String(it.title ?? it.name).toLowerCase() + "|" + (it.year || it.id || it.slug);
         if (seen.has(key)) continue; seen.add(key); items.push({ ...it, p: prov.id });
       }
     }
-    const nextPageToken = youtubeOp ? String(r.results[0]?.data?.nextPageToken || "") : "";
-    return json({ items, kind: m.k, ...(nextPageToken ? { nextPageToken } : {}) }, 200, `public, s-maxage=${m.k === "sport" ? 15 : 45}, stale-while-revalidate=120`);
+    const videoProvider = r.results.find(({ p: provider }) => provider.id === "youtube");
+    const nextPageToken = videoProvider ? String(videoProvider.data?.nextPageToken || "") : "";
+    return json({ items, kind: m.k, ...(nextPageToken ? { nextPageToken } : {}) }, 200, `public, s-maxage=${m.k === "sport" ? 30 : 45}, stale-while-revalidate=120`);
   } catch (e) { return fail(e); }
 }

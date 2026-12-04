@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x";
+process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; delete process.env.GOAL_API_KEY;
 globalThis.fetch = async (u) => {
   u = String(u);
   if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
@@ -21,7 +21,7 @@ const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
-const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, YOUTUBE } = await import("../api/_providers.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
@@ -57,6 +57,16 @@ test("sports normalizer preserves match metadata from common provider fields", (
 test("sports normalizer exposes real team artwork for previews", () => {
   const it = normSport({ id: "m3", home: { name: "A", logo: { url: "https://img.example/home.png" } }, away: { name: "B" } });
   assert.equal(it.poster, "https://img.example/home.png");
+});
+test("GOAL API video links become match-titled highlights with real YouTube thumbnails", () => {
+  const payload = { id: "goal-video-1", title: "Highlights", url: "https://www.youtube.com/embed/kJWJWIb-AlY", fixture: { homeTeamName: "Wellington Phoenix W", awayTeamName: "Sydney W", homeTeamScore: "3", awayTeamScore: "1", kickoffUtc: "2026-11-15T01:00:00Z", league: { name: "A-League Women" } } };
+  const list = pickSportList({ success: true, data: [payload] });
+  const it = normSport(list[0]);
+  assert.equal(list.length, 1); assert.equal(it.title, "Wellington Phoenix W vs Sydney W");
+  assert.equal(it.sub, "A-League Women"); assert.equal(it.media, payload.url); assert.equal(it.highlight, true); assert.equal(it.embed, true);
+  assert.equal(it.poster, "https://i.ytimg.com/vi/kJWJWIb-AlY/hqdefault.jpg");
+  assert.equal(normSport({ ...payload, url: "https://www.g-video.tv/6048579.mp4", fixture: { ...payload.fixture, league: { logo: "https://media.goal-api.com/badges/league.png" } } }).poster, "");
+  assert.equal(normSport({ url: "https://sports.example/match/1", homeTeamName: "Home", awayTeamName: "Away" }).highlight, false);
 });
 test("FrameX title normalization preserves source-aware playback metadata", () => {
   const it = normTitle({ contentId: "movie-content", id: "legacy-id", title: "Movie", source: "showbox", detailPath: "movie-slug" });
@@ -293,16 +303,58 @@ test("YouTube sports browse routes q to the dedicated operation", async () => {
   assert.equal(r.items[0].media, "https://www.youtube.com/embed/v1?autoplay=1&rel=0");
 });
 
-test("YouTube sports ranking keeps variety while prioritizing official channels", async () => {
+test("YouTube sports highlights prioritize latest uploads and keep the full feed", async () => {
   const old = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({ items: [
-    { id: { videoId: "official-1" }, snippet: { title: "Match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/official-1/default.jpg" } } } },
-    { id: { videoId: "club-1" }, snippet: { title: "Full match highlights", channelTitle: "Arsenal", thumbnails: { default: { url: "https://img.youtube.com/vi/club-1/default.jpg" } } } },
-    { id: { videoId: "random-1" }, snippet: { title: "Match highlights", channelTitle: "Random Fan Channel", thumbnails: { default: { url: "https://img.youtube.com/vi/random-1/default.jpg" } } } },
-    { id: { videoId: "interview-1" }, snippet: { title: "Post-match interview", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/interview-1/default.jpg" } } } },
+    { id: { videoId: "official-1" }, snippet: { title: "Match highlights", channelTitle: "Premier League", publishedAt: "2026-12-03T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/official-1/default.jpg" } } } },
+    { id: { videoId: "club-1" }, snippet: { title: "Full match highlights", channelTitle: "Arsenal", publishedAt: "2026-12-04T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/club-1/default.jpg" } } } },
+    { id: { videoId: "random-1" }, snippet: { title: "Match highlights", channelTitle: "Random Fan Channel", publishedAt: "2026-12-02T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/random-1/default.jpg" } } } },
+    { id: { videoId: "interview-1" }, snippet: { title: "Post-match interview", channelTitle: "Premier League", publishedAt: "2026-12-01T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/interview-1/default.jpg" } } } },
   ] }), { status: 200 });
   const r = await (await get("s=sports-youtube-highlights&q=Arsenal")).json();
   globalThis.fetch = old;
-  assert.deepEqual(r.items.slice(0, 2).map((x) => x.id), ["official-1", "club-1"]);
+  assert.deepEqual(r.items.slice(0, 2).map((x) => x.id), ["club-1", "official-1"]);
   assert.deepEqual(new Set(r.items.map((x) => x.id)), new Set(["official-1", "club-1", "random-1", "interview-1"]));
+});
+
+test("GOAL API requests use bearer auth and normalize fixture fields", async () => {
+  assert.equal(GOALAPI.ops["sports-highlights"], "/videos?limit={limit}&offset={offset}");
+  process.env.GOAL_API_KEY = "goal-api-test-key";
+  const old = globalThis.fetch; let requested = "", authorization = "";
+  globalThis.fetch = async (url, options) => {
+    requested = String(url); authorization = options.headers.Authorization;
+    return Response.json({ success: true, data: [{ id: "goal-match-1", matchStatus: "LIVE", matchElapsed: 61, kickoffUtc: "2026-12-04T18:00:00Z", homeTeamName: "Arsenal", awayTeamName: "Chelsea", homeTeamId: "team-a", awayTeamId: "team-b", homeTeamScore: "2", awayTeamScore: "1", leagueName: "Premier League", leagueId: "league-1" }] }, { headers: { "X-RateLimit-Remaining": "12" } });
+  };
+  const payload = await callProvider(GOALAPI, "sports-live", {}, new Request("https://anonyverse.com/"));
+  const match = normSport(payload.data[0]); globalThis.fetch = old;
+  assert.equal(new URL(requested).origin + new URL(requested).pathname, "https://api.goal-api.com/v1/fixtures/live");
+  assert.equal(authorization, "Bearer goal-api-test-key");
+  assert.equal(match.title, "Arsenal vs Chelsea"); assert.equal(match.live, true);
+  assert.deepEqual(match.score, { home: "2", away: "1" }); assert.equal(match.homeTeamId, "team-a");
+});
+
+test("GOAL API stops at 1,000 requests and video fallback moves to YouTube", async () => {
+  process.env.GOAL_API_KEY = "goal-api-test-key"; process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const today = new Date().toISOString().slice(0, 10), usageKey = `anv:goalapi:usage:${today}`;
+  const [usage] = await kv([["HGETALL", usageKey]]);
+  await kv([["HINCRBY", usageKey, "requests", 1000 - Number(usage?.[1] || 0)]]);
+  let upstreamCalls = 0; const old = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.includes("googleapis.com")) {
+      upstreamCalls++;
+      return Response.json({ items: [{ id: { videoId: "fallback-video" }, snippet: { title: "Chelsea match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/fallback-video/default.jpg" } } } }] });
+    }
+    if (target.includes("movieapi.xcasper.space") && target.endsWith("/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "backup-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
+    return new Response("{}", { status: 404 });
+  };
+  const { goalApiBudgetExhausted } = await import("../api/_providers.js");
+  assert.equal(await goalApiBudgetExhausted(), true);
+  await assert.rejects(() => callProvider(GOALAPI, "sports-live", {}, new Request("https://anonyverse.com/")), /budget reached/);
+  assert.equal(upstreamCalls, 0);
+  const highlights = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-highlights&q=Chelsea"))).json();
+  const live = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-live"))).json();
+  globalThis.fetch = old;
+  assert.equal(highlights.items[0].id, "fallback-video"); assert.equal(highlights.items[0].p, "youtube");
+  assert.equal(live.items[0].p, "xcasper");
 });

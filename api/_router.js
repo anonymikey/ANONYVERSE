@@ -1,4 +1,4 @@
-import { callProvider, loadConfig } from "./_providers.js";
+import { callProvider, loadConfig, goalApiBudgetExhausted } from "./_providers.js";
 import { kv } from "./_store.js";
 import { HttpError, pickList, normTitle } from "./_lib.js";
 
@@ -13,6 +13,17 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   let list;
   if (d.mode === "manual") list = eligible.filter((p) => p.id === d.manual);
   else { list = d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean); eligible.forEach((p) => !list.includes(p) && list.push(p)); }
+  if (domain === "sports" && d.mode === "manual") {
+    const preferred = [...eligible.filter((p) => p.id === "goalapi"), ...list, ...d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean), ...eligible];
+    list = [...new Map(preferred.map((provider) => [provider.id, provider])).values()];
+  }
+  if (domain === "sports" && await goalApiBudgetExhausted()) {
+    list = list.filter((p) => p.id !== "goalapi");
+    if (["sports-highlights", "sports-replays", "sports-match-highlights"].includes(op)) {
+      const youtubeIndex = list.findIndex((p) => p.id === "youtube");
+      if (youtubeIndex > 0) list.unshift(...list.splice(youtubeIndex, 1));
+    }
+  }
   if (d.mode === "auto" && prefer) { const i = list.findIndex((p) => p.id === prefer); if (i > 0) list.unshift(...list.splice(i, 1)); }
   const keep = list.filter((p) => !skip.includes(p.id)); if (keep.length) list = keep;
   list = [...list.filter((p) => !isOpen(p.id)), ...list.filter((p) => isOpen(p.id))];

@@ -9,6 +9,7 @@ function memExec([op, k, ...a]) {
   switch (op) {
     case "GET": return mem.kv.get(k) ?? null;
     case "SET": mem.kv.set(k, a[0]); return "OK";
+    case "EXPIRE": return 1;
     case "DEL": mem.kv.delete(k); mem.h.delete(k); mem.l.delete(k); return 1;
     case "HINCRBY": { const h = mem.h.get(k) || mem.h.set(k, {}).get(k); h[a[0]] = (+h[a[0]] || 0) + +a[1]; return h[a[0]]; }
     case "HGETALL": return Object.entries(mem.h.get(k) || {}).flatMap(([f, v]) => [f, String(v)]);
