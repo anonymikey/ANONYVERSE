@@ -123,12 +123,17 @@ const sportDate = (it) => { const n = Number(it?.startTime); if (!n) return ""; 
 const sportWhen = (it) => { const n = Number(it.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
 const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.live ? "Live now" : it.status, sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
-const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" && it.highlight && it.media ? openPlayer(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
+let sportsHighlightState = { items: [], autoplay: true, muted: true };
+const openSportHighlight = (it) => {
+  const queue = sportsHighlightState.items.filter((item) => item.id !== it.id);
+  openPlayer(it, { sportsAutoPlay: sportsHighlightState.autoplay, sportsMuted: sportsHighlightState.muted, sportsQueue: queue });
+};
+const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" && it.highlight && it.media ? openSportHighlight(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
 function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
   if (it.k === "sport" && it.highlight) { const a = document.createElement("div"); a.className = "sport-highlight-art"; a.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>${ico("play", 24)}</span>`; c.append(a); }
   else if (it.k === "sport") { const a = document.createElement("div"); a.className = "sport-art"; a.innerHTML = `${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>VS</span>${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}`; c.append(a); } else c.append(art(it));
-  if (it.k === "sport") { const s = document.createElement("div"); s.className = "sport-score"; s.innerHTML = `<b>${esc(sportScore(it) || "VS")}</b><small>${esc(it.live ? "LIVE NOW" : it.status || "Scheduled")}</small>`; c.append(s); }
+  if (it.k === "sport") { const s = document.createElement("div"); s.className = "sport-score"; s.innerHTML = `<b>${esc(sportScore(it) || "VS")}</b><small>${esc(it.live ? "LIVE NOW" : it.status || (it.score ? "FINAL" : "Scheduled"))}</small>`; c.append(s); }
   const pl = document.createElement("div"); pl.className = "play"; pl.innerHTML = `<span>${ico("play", 22)}</span>`; c.append(pl);
   if (it.k === "ch1" || it.k === "ch2" || it.live || (it.k === "sport" && /live|progress|ongoing|play/i.test(it.status))) { const l = document.createElement("span"); l.className = "live"; l.textContent = "LIVE"; c.append(l); }
   if (it.k === "audio") c.append(musicSaveBtn(it, () => onWL?.(c)), queueBtn(it));
@@ -286,7 +291,7 @@ function viewMusic(root) {
   updateCount(); load();
 }
 function viewSports(root) {
-  root.innerHTML = `<section class="sports-discovery"><div><span class="tag">MATCH CENTRE</span><h2>Official football moments</h2><p>Highlights and replays from league broadcasters and verified club channels, with the story around every match.</p></div><form class="sports-search" id="sportsSearch"><input name="q" type="search" placeholder="Search teams, games or leagues" aria-label="Search sports games"><button class="btn red" type="submit">Search</button></form></section><div class="tabs sports-tabs" id="sportsTabs"></div><section class="sports-rail sports-rail-top" aria-label="Trending football and latest highlights"><div class="rail-heading"><span class="tag">TOP LEAGUES FIRST</span><h3>Trending teams and competitions</h3></div><div class="rail-window"><div class="rail-track rail-left" id="sportsTopTrack"></div></div></section><section class="sec"><h3 id="sportsHeading">Latest official highlights</h3><div class="grid land" id="sportsGrid"></div><p class="msg" id="sportsMsg"></p><button class="btn ghost sports-older" id="sportsOlder" hidden>Load older results</button></section><section class="sports-rail sports-rail-bottom"><div class="rail-heading"><span class="tag">JUST IN</span><h3>Latest highlights and replays</h3></div><div class="rail-window"><div class="rail-track rail-right" id="sportsBottomTrack"></div></div></section><section class="sec" id="previousSports"><h3>More official match moments</h3><div class="row" id="previousSportsRow"></div></section><section class="sports-support" id="sportsSupport"><div class="support-heading"><span class="tag">THE FULL STORY</span><h3>Reactions, interviews and analysis</h3><p>Hear from the clubs, managers and official football channels after the final whistle.</p></div><div class="support-grid"><article class="support-section"><h4>Post-match interviews</h4><div class="row" id="sportsInterviews"></div><p class="msg" id="sportsInterviewsMsg"></p></article><article class="support-section"><h4>Reactions and analysis</h4><div class="row" id="sportsReactions"></div><p class="msg" id="sportsReactionsMsg"></p></article></div></section>`;
+  root.innerHTML = `<section class="sports-discovery"><div><span class="tag">MATCH CENTRE</span><h2>Official football moments</h2><p>Highlights and replays from league broadcasters and verified club channels, with the story around every match.</p></div><form class="sports-search" id="sportsSearch"><input name="q" type="search" placeholder="Search teams, games or leagues" aria-label="Search sports games"><button class="btn red" type="submit">Search</button></form></section><div class="tabs sports-tabs" id="sportsTabs"></div><section class="sec"><div class="sports-feed-heading"><div><span class="tag">LATEST MATCHES</span><h3 id="sportsHeading">Latest official highlights</h3></div><div class="highlight-options"><label><input id="sportsAutoPlay" type="checkbox" checked> Autoplay next</label><label><input id="sportsMuted" type="checkbox" checked> Muted</label></div></div><div class="grid land" id="sportsGrid"></div><p class="msg" id="sportsMsg"></p><button class="btn ghost sports-older" id="sportsOlder" hidden>Load older results</button></section><section class="sports-rail sports-rail-top" aria-label="Trending football and latest highlights"><div class="rail-heading"><span class="tag">LATEST GAMES</span><h3>Most recent match highlights</h3></div><div class="rail-window"><div class="rail-track rail-left" id="sportsTopTrack"></div></div></section><section class="sports-rail sports-rail-bottom"><div class="rail-heading"><span class="tag">JUST IN</span><h3>Latest highlights and replays</h3></div><div class="rail-window"><div class="rail-track rail-right" id="sportsBottomTrack"></div></div></section><section class="sec" id="previousSports"><h3>More official match moments</h3><div class="row" id="previousSportsRow"></div></section><section class="sports-support" id="sportsSupport"><div class="support-heading"><span class="tag">THE FULL STORY</span><h3>Reactions, interviews and analysis</h3><p>Hear from the clubs, managers and official football channels after the final whistle.</p></div><div class="support-grid"><article class="support-section"><h4>Post-match interviews</h4><div class="row" id="sportsInterviews"></div><p class="msg" id="sportsInterviewsMsg"></p></article><article class="support-section"><h4>Reactions and analysis</h4><div class="row" id="sportsReactions"></div><p class="msg" id="sportsReactionsMsg"></p></article></div></section>`;
   root.insertAdjacentHTML("beforeend", `<section class="sports-data-explorer" aria-labelledby="sportsDataTitle"><div class="sports-data-intro"><span class="tag">GOAL API DATA</span><h3 id="sportsDataTitle">Explore the football database</h3><p>Browse competitions, teams, players, coaches, fixtures, results, standings, scorers, videos and news.</p></div><form class="sports-data-form" id="sportsDataForm"><label>Data type<select id="sportsDataOp"><option value="goal-countries">Countries</option><option value="goal-country-detail">Country profile</option><option value="goal-country-leagues">Country leagues</option><option value="goal-leagues">Leagues</option><option value="goal-league-detail">League profile</option><option value="goal-teams">Teams</option><option value="goal-players">Players by team</option><option value="goal-coaches">Coaches</option><option value="goal-player-search">Players</option><option value="goal-coach-search">Coaches</option><option value="goal-results-today">Today’s results</option><option value="goal-results-yesterday">Yesterday’s results</option><option value="goal-results-high-scoring">High-scoring results</option><option value="goal-results-stats">Results summary</option><option value="goal-results">Recent results</option><option value="goal-news">Football news</option><option value="goal-videos">Recent highlights</option><option value="goal-standings">League standings</option><option value="goal-standings-home">Home standings</option><option value="goal-standings-away">Away standings</option><option value="goal-standings-form">Form table</option><option value="goal-standings-zones">Promotion and relegation zones</option><option value="goal-league-scorers">League top scorers</option><option value="goal-league-teams">League teams</option><option value="goal-league-fixtures">League fixtures</option><option value="goal-team-detail">Team profile</option><option value="goal-team-players">Team squad</option><option value="goal-team-fixtures">Team fixtures</option><option value="goal-team-results">Team results</option><option value="goal-team-stats">Team statistics</option><option value="goal-team-upcoming">Team upcoming fixtures</option><option value="goal-player-detail">Player profile</option><option value="goal-player-stats">Player statistics</option><option value="goal-player-compare">Compare players</option><option value="goal-player-top">Top players by stat</option><option value="goal-coach-detail">Coach profile</option><option value="goal-coach-country">Coaches by country</option><option value="goal-coach-team">Team coach</option><option value="goal-fixtures-date">Fixtures by date</option><option value="goal-results-date">Results by date</option><option value="goal-results-league">Results by league</option><option value="goal-results-team">Results by team</option><option value="goal-videos-match">Match highlights</option><option value="goal-videos-league">League highlights</option><option value="goal-videos-date">Highlights by date</option><option value="goal-news-team">Team news</option><option value="goal-news-league">League news</option><option value="goal-news-match">Match news</option></select></label><label>Search term, date or ID<input id="sportsDataQuery" type="search" placeholder="e.g. Premier League, team ID, 2026-12-04" autocomplete="off"></label><button class="btn red" type="submit">Load data</button></form><div class="sports-data-output" id="sportsDataOutput" aria-live="polite"><p class="msg">Choose a data type to explore GOAL API’s football coverage.</p></div></section>`);
   const dataForm = $("#sportsDataForm"), dataOp = $("#sportsDataOp"), dataQuery = $("#sportsDataQuery"), dataOutput = $("#sportsDataOutput");
   dataForm.onsubmit = async (event) => {
@@ -310,16 +315,23 @@ function viewSports(root) {
   const grid = $("#sportsGrid"), msg = $("#sportsMsg"), previous = $("#previousSports"), previousRow = $("#previousSportsRow"), form = $("#sportsSearch"), tabs = $("#sportsTabs"), support = $("#sportsSupport"), topRail = $(".sports-rail-top"), bottomRail = $(".sports-rail-bottom"), topTrack = $("#sportsTopTrack"), bottomTrack = $("#sportsBottomTrack"), older = $("#sportsOlder");
   const supportRows = { interviews: $("#sportsInterviews"), reactions: $("#sportsReactions") }, supportMsgs = { interviews: $("#sportsInterviewsMsg"), reactions: $("#sportsReactionsMsg") };
   let mode = "highlights", query = "", seq = 0, all = [], previousItems = [], nextPageToken = "";
+  const autoplayControl = $("#sportsAutoPlay"), mutedControl = $("#sportsMuted");
+  sportsHighlightState = { items: [], autoplay: autoplayControl.checked, muted: mutedControl.checked };
+  autoplayControl.onchange = () => { sportsHighlightState.autoplay = autoplayControl.checked; };
+  mutedControl.onchange = () => { sportsHighlightState.muted = mutedControl.checked; };
   const unique = (items) => { const seen = new Set(); return items.filter((x) => { const k = `${x.id}|${x.title}`; if (!x.id || seen.has(k)) return false; seen.add(k); return true; }); };
   const matches = (it) => (mode === "highlights" || mode === "replays") || !query || `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam} ${it.sportType}`.toLowerCase().includes(query);
   const leagueRank = (it) => { const text = `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam}`.toLowerCase(); const leagues = ["premier league", "champions league", "la liga", "serie a", "bundesliga", "ligue 1", "fa cup", "europa league", "world cup"]; const i = leagues.findIndex((x) => text.includes(x)); return i < 0 ? leagues.length : i; };
   const renderRails = (items) => {
-    const ranked = unique(items).sort((a, b) => leagueRank(a) - leagueRank(b));
-    const make = (track, values) => { track.innerHTML = ""; if (!values.length) { track.innerHTML = `<span class="rail-empty">More official football videos are loading…</span>`; return; } const nodes = values.concat(values).slice(0, 16); nodes.forEach((it, i) => { const node = card(it); node.classList.add("rail-card"); if (i >= values.length) node.setAttribute("aria-hidden", "true"); track.append(node); }); };
-    make(topTrack, ranked.slice(0, 8)); make(bottomTrack, ranked.slice().reverse().slice(0, 8));
+    const published = (item) => { const value = String(item.startTime || ""), numeric = Number(value); return numeric ? (numeric < 100000000000 ? numeric * 1000 : numeric) : Date.parse(value) || 0; };
+    const ranked = unique(items).sort((a, b) => published(b) - published(a) || leagueRank(a) - leagueRank(b));
+    const make = (track, values) => { track.innerHTML = ""; track.classList.toggle("is-static", values.length < 2); if (!values.length) { track.innerHTML = `<span class="rail-empty">No additional recent highlights available.</span>`; return; } const nodes = values.length > 1 ? values.concat(values).slice(0, 16) : values; nodes.forEach((it, i) => { const node = card(it); node.classList.add("rail-card"); if (i >= values.length) node.setAttribute("aria-hidden", "true"); track.append(node); }); };
+    make(topTrack, ranked.slice(0, 8)); make(bottomTrack, ranked.slice(8, 16));
   };
   const paint = () => {
     const source = unique(all).filter(matches), old = unique(previousItems).filter(matches);
+    sportsHighlightState.items = source;
+
     grid.innerHTML = ""; source.forEach((it) => grid.append(card(it)));
     msg.textContent = source.length ? "" : `No ${mode === "replays" ? "replays" : mode === "live" ? "live games" : mode === "upcoming" ? "upcoming games" : mode === "results" ? "results" : "highlights"} found${query ? ` for “${query}”` : " yet"}. Try another team or league.`;
     previousRow.innerHTML = ""; old.slice(0, 12).forEach((it) => previousRow.append(card(it)));
@@ -339,7 +351,7 @@ function viewSports(root) {
       const items = result.status === "fulfilled" ? unique(result.value.items || []).slice(0, 8) : [];
       supportRows[key].innerHTML = "";
       items.forEach((it) => supportRows[key].append(card(it)));
-      supportMsgs[key].textContent = items.length ? "" : "No official videos found for this match yet.";
+      supportMsgs[key].textContent = items.length ? "" : key === "interviews" ? "No official post-match interviews available yet." : "No official reactions or analysis available yet.";
     });
   };
   const load = async (olderPage = false) => {
@@ -356,6 +368,11 @@ function viewSports(root) {
       all = olderPage ? unique([...all, ...(lists[0] || [])]) : unique(lists[0] || []);
       previousItems = mode === "highlights" ? all.slice(12) : [];
       if (mode === "replays") all = unique(lists.flat());
+      if (mode === "highlights") {
+        all = all.filter((item) => item.highlight && item.media && item.poster);
+        const published = (item) => { const value = String(item.startTime || ""), numeric = Number(value); return numeric ? (numeric < 100000000000 ? numeric * 1000 : numeric) : Date.parse(value) || 0; };
+        all.sort((a, b) => published(b) - published(a));
+      }
       if (mode === "live") all = all.filter((it) => it.live);
       if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));
       if (mode === "results") all = all.filter((it) => /finish|ended|complete/i.test(it.status || "") || it.score?.home != null || it.score?.away != null);
@@ -611,8 +628,8 @@ function renderDetail(it, d) {
 }
 
 /* ---------- Player ---------- */
-const pl = $("#player"), vid = $("#vid"), frm = $("#frm"), st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicFloat = $("#musicFloat"), musicFloatArt = $("#musicFloatArt"), musicFloatTitle = $("#musicFloatTitle");
-let stallT, stalls = 0, lastS, nextT, cur = null, timer = null, hls = null, recovering = false, fails = 0, lastSave = 0;
+const pl = $("#player"), vid = $("#vid"); let frm = $("#frm"); const st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicFloat = $("#musicFloat"), musicFloatArt = $("#musicFloatArt"), musicFloatTitle = $("#musicFloatTitle");
+let stallT, stalls = 0, lastS, nextT, cur = null, timer = null, hls = null, recovering = false, fails = 0, lastSave = 0, ytPlayer = null, ytApiPromise = null;
 let musicRepeatMode = localStorage.getItem("anv:music-repeat") || "off";
 let musicAutoPlay = localStorage.getItem("anv:music-autoplay") === "1";
 let musicPlaybackMode = localStorage.getItem("anv:music-mode") || "audio";
@@ -638,7 +655,7 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
   }, cur.k === "sport" && lastS.type === "hls" ? 25000 : 15000);
 }
 function openPlayer(it, o = {}) {
-  cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
+  cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false, sportsAutoPlay: o.sportsAutoPlay ?? it.k === "sport", sportsMuted: o.sportsMuted ?? it.k === "sport", sportsQueue: o.sportsQueue || [] }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
   $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio";
   if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "Music video fallback · playback continues while you browse"; }
@@ -666,7 +683,16 @@ musicFloat.addEventListener("pointermove", (e) => { if (!floatDrag || e.pointerI
 musicFloat.addEventListener("pointerup", (e) => { if (!floatDrag || e.pointerId !== floatDrag.id) return; const d = floatDrag; floatDrag = null; musicFloat.releasePointerCapture?.(e.pointerId); if (d.moved) { const r = musicFloat.getBoundingClientRect(); try { localStorage.setItem("anv:music-float", JSON.stringify({ x: r.left, y: r.top })); } catch {} } else { if (!pl.open) showD(pl, false); pl.classList.remove("compact"); } });
 addEventListener("resize", () => { if (musicFloat.style.left) placeMusicFloat(parseFloat(musicFloat.style.left), parseFloat(musicFloat.style.top)); });
 async function fetchPlay() {
-  if (cur.k === "sport" && cur.media && cur.embed) return { url: cur.media, type: "embed" };
+  if (cur.k === "sport" && cur.media && cur.embed) {
+    const url = new URL(cur.media, location.href);
+    if (/youtube\.com|youtu\.be/i.test(url.hostname)) {
+      url.searchParams.set("autoplay", cur.sportsAutoPlay ? "1" : "0");
+      url.searchParams.set("mute", cur.sportsMuted ? "1" : "0");
+      url.searchParams.set("enablejsapi", "1");
+      url.searchParams.set("origin", location.origin);
+    }
+    return { url: url.href, type: "embed" };
+  }
   if (cur.k === "sport" && cur.media && /^https?:\/\//i.test(cur.media)) return { url: cur.media, type: /m3u8|hls/i.test(cur.media) ? "hls" : "file" };
   if (cur.k === "audio" && musicPlaybackMode === "audio" && cur.source) return { url: cur.source, type: mediaType(cur.source) };
   if (cur.k === "audio" && cur.media) { const id = cur.media.match(/embed\/([^?]+)/i)?.[1]; const loop = musicRepeatMode === "one" && id ? `&loop=1&playlist=${encodeURIComponent(id)}` : ""; return { url: cur.media + (cur.media.includes("?") ? "&" : "?") + "enablejsapi=1&origin=" + encodeURIComponent(location.origin) + loop, type: "embed" }; }
@@ -674,10 +700,60 @@ async function fetchPlay() {
   if (cur.se) p.se = cur.se; if (cur.ep) p.ep = cur.ep; if (cur.k === "anime") p.type = cur.audio; if (cur.country) p.country = cur.country;
   return api("/api/play", p);
 }
-function clean() { hls?.destroy(); hls = null; clearTimeout(timer); }
+function clean() { hls?.destroy(); hls = null; clearTimeout(timer); ytPlayer?.destroy(); ytPlayer = null; }
+function loadYouTubeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((resolve) => {
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { previous?.(); resolve(window.YT); };
+    if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const script = document.createElement("script"); script.src = "https://www.youtube.com/iframe_api"; document.head.append(script);
+    }
+  });
+  return ytApiPromise;
+}
+const videoIdFromEmbed = (url) => {
+  try { const parsed = new URL(url); return parsed.hostname.includes("youtu.be") ? parsed.pathname.slice(1) : parsed.pathname.match(/\/embed\/([^/]+)/)?.[1] || ""; } catch { return ""; }
+};
+function advanceSportHighlight() {
+  if (cur?.k !== "sport" || !cur.highlight || !cur.sportsAutoPlay) return;
+  const [next, ...queue] = cur.sportsQueue || [];
+  if (!next) { st.textContent = "Highlight finished. You’re all caught up."; return; }
+  const options = { sportsAutoPlay: cur.sportsAutoPlay, sportsMuted: cur.sportsMuted, sportsQueue: queue };
+  const stage = pl.querySelector(".stage"); stage.classList.add("highlight-transition"); st.textContent = "Next match highlight…";
+  setTimeout(() => { openPlayer(next, options); setTimeout(() => stage.classList.remove("highlight-transition"), 520); }, 220);
+}
+function restoreFrame() {
+  if (ytPlayer) { ytPlayer.destroy(); ytPlayer = null; }
+  if (!frm.isConnected) {
+    const frame = document.createElement("iframe"); frame.id = "frm"; frame.allow = "autoplay; fullscreen; picture-in-picture"; frame.allowFullscreen = true; frame.hidden = true; frame.title = "Video player";
+    pl.querySelector(".stage").append(frame); frm = frame;
+  }
+}
 function setSource(s, pos, play) {
   hls?.destroy(); hls = null; st.textContent = "";
-  if (s.type === "embed") { vid.pause(); vid.hidden = true; frm.hidden = false; frm.onload = () => { ld.classList.add("off"); updateMusicFloat(); }; frm.src = s.url; updateMusicFloat(); return; }
+  if (s.type === "embed") {
+    vid.pause(); vid.hidden = true; frm.hidden = false;
+    const ytId = cur?.k === "sport" ? videoIdFromEmbed(s.url) : "";
+    if (ytId) {
+      const active = cur;
+      const start = (YT) => {
+        if (cur !== active) return;
+        if (ytPlayer?.loadVideoById) { ytPlayer.loadVideoById(ytId); if (cur.sportsMuted) ytPlayer.mute(); else ytPlayer.unMute(); return; }
+        restoreFrame(); frm.src = s.url;
+        ytPlayer = new YT.Player(frm, { events: {
+          onReady: (event) => { if (cur !== active) return; cur.sportsMuted ? event.target.mute() : event.target.unMute(); if (cur.sportsAutoPlay) event.target.playVideo(); else event.target.pauseVideo(); ld.classList.add("off"); },
+          onStateChange: (event) => { if (event.data === YT.PlayerState.ENDED) advanceSportHighlight(); },
+          onError: () => advanceSportHighlight(),
+        } });
+      };
+      loadYouTubeApi().then(start).catch(() => { restoreFrame(); frm.src = s.url; });
+    } else { restoreFrame(); frm.onload = () => { ld.classList.add("off"); updateMusicFloat(); }; frm.src = s.url; }
+    updateMusicFloat(); return;
+  }
+  restoreFrame(); frm.hidden = true; frm.removeAttribute("src"); vid.hidden = false;
+  vid.muted = cur?.k === "sport" ? cur.sportsMuted : false;
   frm.hidden = true; frm.removeAttribute("src"); vid.hidden = false;
   vid.onloadedmetadata = () => { if (pos > 0 && isFinite(vid.duration) && pos < vid.duration - 2) vid.currentTime = pos; if (play) vid.play().catch(() => { pb.innerHTML = ico("play", 18) + " Tap to play"; pb.hidden = false; ld.classList.add("off"); }); };
   if (s.type === "hls" && !vid.canPlayType("application/vnd.apple.mpegurl") && window.Hls?.isSupported()) {
@@ -697,7 +773,7 @@ function setSource(s, pos, play) {
 }
 async function refresh(resumeAt) {
   if (recovering || !cur) return; recovering = true;
-  const pos = resumeAt ?? (vid.currentTime || 0), play = resumeAt != null ? true : !vid.paused;
+  const pos = resumeAt ?? (vid.currentTime || 0), play = resumeAt != null ? true : cur.k === "sport" ? cur.sportsAutoPlay : !vid.paused;
   ld.classList.remove("off"); st.textContent = "Loading stream…";
   try {
     const s = await fetchPlay(); clearTimeout(timer);
@@ -718,6 +794,7 @@ vid.addEventListener("waiting", () => ld.classList.remove("off"));
 vid.addEventListener("canplay", () => ld.classList.add("off"));
 vid.addEventListener("timeupdate", () => { if (!resumable() || Date.now() - lastSave < 5000) return; lastSave = Date.now(); saveProg(); });
 vid.addEventListener("ended", () => {
+  if (cur?.k === "sport" && cur.highlight) { advanceSportHighlight(); return; }
   if (cur?.k === "audio") {
     if (musicRepeatMode === "one") { vid.currentTime = 0; vid.play().catch(() => {}); return; }
     const next = MQ.all(); if (musicRepeatMode === "all" && next.length) { const n = next.shift(); MQ.set(next); openPlayer(n); return; }

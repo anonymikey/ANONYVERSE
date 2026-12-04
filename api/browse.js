@@ -19,6 +19,9 @@ const youtubeCategory = (op, item) => {
 };
 const youtubeItems = (op, data) => {
   return pickSportList(data).sort((a, b) => {
+    const published = (item) => Date.parse(item?.snippet?.publishedAt || item?.publishedAt || item?.date || "") || 0;
+    const newest = published(b) - published(a);
+    if (newest) return newest;
     const official = Number(trustedFootballChannel(b?.snippet?.channelTitle)) - Number(trustedFootballChannel(a?.snippet?.channelTitle));
     if (official) return official;
     return Number(youtubeCategory(op, b)) - Number(youtubeCategory(op, a));
@@ -51,11 +54,17 @@ export async function GET(request) {
   const m = OPS[op];
   if (!m || m.k === "raw") return json({ error: "Unknown section" }, 400);
   try {
-    const r = await runList(request, m.d, op, vars, { accept: (d) => (m.k === "sport" ? (youtubeOp ? youtubeItems(op, d) : pickSportList(d)) : pickList(d)).length > 0 });
+    const r = await runList(request, m.d, op, vars, { accept: (d) => {
+      if (m.k !== "sport") return pickList(d).length > 0;
+      const candidates = youtubeOp ? youtubeItems(op, d) : pickSportList(d);
+      if (op === "sports-highlights") return candidates.length > 0 && candidates.every((item) => { const highlight = normSport(item); return highlight.highlight && highlight.media && highlight.poster; });
+      return candidates.length > 0;
+    } });
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
       for (const x of (m.k === "sport" ? (youtubeOp || prov.id === "youtube" ? youtubeItems(op, data) : pickSportList(data)) : pickList(data))) {
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
+        if (op === "sports-highlights" && (!it.highlight || !it.media || !it.poster)) continue;
         if (!(it.id || it.slug)) continue;
         const key = String(it.title ?? it.name).toLowerCase() + "|" + (it.year || it.id || it.slug);
         if (seen.has(key)) continue; seen.add(key); items.push({ ...it, p: prov.id });

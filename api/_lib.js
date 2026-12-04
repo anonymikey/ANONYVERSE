@@ -23,7 +23,7 @@ export function pickList(d, depth = 0) {
 export function pickSportList(d, depth = 0) {
   if (depth > 5 || d == null) return [];
   if (Array.isArray(d)) {
-    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.homeTeamName || x.awayTeamName || x.matchStatus || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || x.thumbnail || x.embed || x.videos || x.snippet?.title || x.id?.videoId || /highlight/i.test(String(x.type || ""))));
+    const matches = d.filter((x) => x && typeof x === "object" && (x.team1 || x.team2 || x.homeTeam || x.awayTeam || x.home || x.away || x.homeTeamName || x.awayTeamName || x.matchStatus || x.fixture || x.match || x.url || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.highlight || x.cover || x.thumbnail || x.embed || x.videos || x.snippet?.title || x.id?.videoId || /highlight/i.test(String(x.type || ""))));
     if (matches.length) return matches;
     for (const x of d) { const found = pickSportList(x, depth + 1); if (found.length) return found; }
     return [];
@@ -76,26 +76,31 @@ export function normChannel(x, k, country) {
   };
 }
 export function normSport(x) {
-  const ytId = typeof x.id === "object" ? x.id?.videoId : "";
   const ytSnippet = x.snippet && typeof x.snippet === "object" ? x.snippet : {};
-  const homeObj = x.homeTeam ?? x.home ?? x.teamA ?? x.homeSide ?? x.team1 ?? x.side1;
-  const awayObj = x.awayTeam ?? x.away ?? x.teamB ?? x.awaySide ?? x.team2 ?? x.side2;
+  const sourceUrl = x.url ?? x.videoUrl ?? x.playUrl ?? x.replayUrl ?? x.highlightUrl ?? "";
+  const linkedYoutubeId = String(sourceUrl).match(/(?:youtube\.com\/(?:embed|shorts)\/|youtu\.be\/)([\w-]{6,})/i)?.[1] || "";
+  const ytId = (typeof x.id === "object" ? x.id?.videoId : "") || linkedYoutubeId;
+  const fixture = x.fixture ?? x.match ?? {};
+  const homeObj = x.homeTeam ?? x.home ?? x.teamA ?? x.homeSide ?? x.team1 ?? x.side1 ?? fixture.homeTeam;
+  const awayObj = x.awayTeam ?? x.away ?? x.teamB ?? x.awaySide ?? x.team2 ?? x.side2 ?? fixture.awayTeam;
   const home = nameOf(homeObj) || String(findKey(x, ["homeTeamName", "homeName", "teamAName"]) ?? "");
   const away = nameOf(awayObj) || String(findKey(x, ["awayTeamName", "awayName", "teamBName"]) ?? "");
-  const league = nameOf(x.league ?? x.competition ?? x.tournament) || String(findKey(x, ["leagueName", "competitionName", "tournamentName"]) ?? ytSnippet.channelTitle ?? "");
+  const league = nameOf(x.league ?? x.competition ?? x.tournament ?? fixture.league) || String(findKey(x, ["leagueName", "competitionName", "tournamentName"]) ?? ytSnippet.channelTitle ?? "");
   const status = String(findKey(x, ["matchStatus", "status", "state", "matchState", "statusLive"]) ?? "");
-  const score = x.score ?? x.result ?? {};
-  const homeScore = score?.home ?? score?.homeScore ?? x.homeTeamScore ?? x.homeScore ?? x.homeGoals ?? homeObj?.score ?? x.teamMatchInfo1?.score;
-  const awayScore = score?.away ?? score?.awayScore ?? x.awayTeamScore ?? x.awayScore ?? x.awayGoals ?? awayObj?.score ?? x.teamMatchInfo2?.score;
+  const score = x.score ?? x.result ?? fixture.score ?? {};
+  const homeScore = score?.home ?? score?.homeScore ?? x.homeTeamScore ?? x.homeScore ?? x.homeGoals ?? fixture.homeTeamScore ?? homeObj?.score ?? x.teamMatchInfo1?.score;
+  const awayScore = score?.away ?? score?.awayScore ?? x.awayTeamScore ?? x.awayScore ?? x.awayGoals ?? fixture.awayTeamScore ?? awayObj?.score ?? x.teamMatchInfo2?.score;
   const startTime = findKey(x, ["kickoffUtc", "startTime", "kickoff", "kickOff", "scheduledStart", "date"]) ?? ytSnippet.publishedAt ?? "";
   const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
   const embedHtml = x.videos?.find?.((v) => v?.embed)?.embed || x.embed || "";
   const embedUrl = typeof embedHtml === "string" ? (embedHtml.match(/\bsrc=["']([^"']+)["']/i)?.[1] || (/^https?:\/\//i.test(embedHtml) ? embedHtml : "")) : "";
-  const media = typeof x.media === "string" ? x.media : x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || x.playPath || x.streamPath || x.liveSourceUrl || embedUrl || (ytId ? `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0` : "") || findUrl(x, /proxy|m3u8|hls|stream|media|play|video|url/i) || "";
+  const media = typeof x.media === "string" ? x.media : sourceUrl || x.playPath || x.streamPath || x.liveSourceUrl || embedUrl || (ytId ? `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0` : "") || findUrl(x, /proxy|m3u8|hls|stream|media|play|video|url/i) || "";
   const homeArt = x.homeLogo ?? homeObj?.logo ?? homeObj?.avatar ?? homeObj?.image;
   const awayArt = x.awayLogo ?? awayObj?.logo ?? awayObj?.avatar ?? awayObj?.image;
   const leagueArt = x.leagueItem?.avatar ?? x.leagueItem?.logo;
-  const poster = img(x.poster ?? x.cover ?? x.logo ?? x.leagueLogo ?? x.thumbnail ?? x.image ?? ytSnippet.thumbnails?.high ?? ytSnippet.thumbnails?.medium ?? ytSnippet.thumbnails?.default ?? leagueArt ?? homeArt ?? awayArt) || findUrl(x, /logo|crest|badge|team|image|thumb/i) || "";
+  const isHighlight = Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || (sourceUrl && /youtube\.com|youtu\.be|g-video|\.(?:mp4|m3u8|webm)(?:[?#]|$)|\/embed\//i.test(String(sourceUrl))) || embedUrl || ytId || /highlight|replay/i.test(`${x.type || ""} ${x.title || ""} ${ytSnippet.title || ""}`));
+  const videoPoster = img(x.poster ?? x.cover ?? x.thumbnail ?? x.thumbnailUrl ?? x.image ?? x.imageUrl ?? ytSnippet.thumbnails?.high ?? ytSnippet.thumbnails?.medium ?? ytSnippet.thumbnails?.default) || (ytId ? `https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/hqdefault.jpg` : "");
+  const poster = videoPoster || (!isHighlight ? img(homeArt ?? awayArt ?? x.logo ?? x.leagueLogo ?? leagueArt) || findUrl(x, /logo|crest|badge|team|image|thumb/i) : "") || "";
   const live = (/live|living|ongoing|matchin|progress/i.test(status) && !/ended|finish|notstart|unlive/i.test(status))
     || (!status && /live|living|ongoing|progress/i.test(String(x.statusLive || "")));
   return {
@@ -105,7 +110,7 @@ export function normSport(x) {
     sub: league, leagueId: String(x.leagueId ?? x.league?.id ?? x.competition?.id ?? x.tournament?.id ?? ""), status, live, sportType: String(x.sportType ?? x.type ?? "Football"), playType: String(x.playType ?? ""), timeDesc: String(x.timeDesc ?? (x.matchElapsed ? `${x.matchElapsed}′` : x.matchPeriod ?? "")), round: String(x.round ?? x.matchRound ?? ""), startTime: String(startTime || ""), endTime: String(endTime || ""),
     score: homeScore !== undefined || awayScore !== undefined ? { home: homeScore ?? null, away: awayScore ?? null } : null,
     poster, homeArt: img(x.homeTeamLogo ?? homeArt), awayArt: img(x.awayTeamLogo ?? awayArt), leagueArt: img(x.leagueLogo ?? leagueArt),
-    media, embed: Boolean(embedUrl || ytId), highlight: Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || embedUrl || ytId || /highlight|replay/i.test(`${x.type || ""} ${ytSnippet.title || ""}`)), type: "sport",
+    media, embed: Boolean(embedUrl || ytId), highlight: isHighlight, type: "sport",
   };
 }
 

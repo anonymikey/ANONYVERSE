@@ -58,6 +58,16 @@ test("sports normalizer exposes real team artwork for previews", () => {
   const it = normSport({ id: "m3", home: { name: "A", logo: { url: "https://img.example/home.png" } }, away: { name: "B" } });
   assert.equal(it.poster, "https://img.example/home.png");
 });
+test("GOAL API video links become match-titled highlights with real YouTube thumbnails", () => {
+  const payload = { id: "goal-video-1", title: "Highlights", url: "https://www.youtube.com/embed/kJWJWIb-AlY", fixture: { homeTeamName: "Wellington Phoenix W", awayTeamName: "Sydney W", homeTeamScore: "3", awayTeamScore: "1", kickoffUtc: "2026-11-15T01:00:00Z", league: { name: "A-League Women" } } };
+  const list = pickSportList({ success: true, data: [payload] });
+  const it = normSport(list[0]);
+  assert.equal(list.length, 1); assert.equal(it.title, "Wellington Phoenix W vs Sydney W");
+  assert.equal(it.sub, "A-League Women"); assert.equal(it.media, payload.url); assert.equal(it.highlight, true); assert.equal(it.embed, true);
+  assert.equal(it.poster, "https://i.ytimg.com/vi/kJWJWIb-AlY/hqdefault.jpg");
+  assert.equal(normSport({ ...payload, url: "https://www.g-video.tv/6048579.mp4", fixture: { ...payload.fixture, league: { logo: "https://media.goal-api.com/badges/league.png" } } }).poster, "");
+  assert.equal(normSport({ url: "https://sports.example/match/1", homeTeamName: "Home", awayTeamName: "Away" }).highlight, false);
+});
 test("FrameX title normalization preserves source-aware playback metadata", () => {
   const it = normTitle({ contentId: "movie-content", id: "legacy-id", title: "Movie", source: "showbox", detailPath: "movie-slug" });
   assert.equal(it.id, "movie-content"); assert.equal(it.source, "showbox"); assert.equal(it.slug, "movie-slug");
@@ -293,21 +303,22 @@ test("YouTube sports browse routes q to the dedicated operation", async () => {
   assert.equal(r.items[0].media, "https://www.youtube.com/embed/v1?autoplay=1&rel=0");
 });
 
-test("YouTube sports ranking keeps variety while prioritizing official channels", async () => {
+test("YouTube sports highlights prioritize latest uploads and keep the full feed", async () => {
   const old = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({ items: [
-    { id: { videoId: "official-1" }, snippet: { title: "Match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/official-1/default.jpg" } } } },
-    { id: { videoId: "club-1" }, snippet: { title: "Full match highlights", channelTitle: "Arsenal", thumbnails: { default: { url: "https://img.youtube.com/vi/club-1/default.jpg" } } } },
-    { id: { videoId: "random-1" }, snippet: { title: "Match highlights", channelTitle: "Random Fan Channel", thumbnails: { default: { url: "https://img.youtube.com/vi/random-1/default.jpg" } } } },
-    { id: { videoId: "interview-1" }, snippet: { title: "Post-match interview", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/interview-1/default.jpg" } } } },
+    { id: { videoId: "official-1" }, snippet: { title: "Match highlights", channelTitle: "Premier League", publishedAt: "2026-12-03T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/official-1/default.jpg" } } } },
+    { id: { videoId: "club-1" }, snippet: { title: "Full match highlights", channelTitle: "Arsenal", publishedAt: "2026-12-04T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/club-1/default.jpg" } } } },
+    { id: { videoId: "random-1" }, snippet: { title: "Match highlights", channelTitle: "Random Fan Channel", publishedAt: "2026-12-02T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/random-1/default.jpg" } } } },
+    { id: { videoId: "interview-1" }, snippet: { title: "Post-match interview", channelTitle: "Premier League", publishedAt: "2026-12-01T10:00:00Z", thumbnails: { default: { url: "https://img.youtube.com/vi/interview-1/default.jpg" } } } },
   ] }), { status: 200 });
   const r = await (await get("s=sports-youtube-highlights&q=Arsenal")).json();
   globalThis.fetch = old;
-  assert.deepEqual(r.items.slice(0, 2).map((x) => x.id), ["official-1", "club-1"]);
+  assert.deepEqual(r.items.slice(0, 2).map((x) => x.id), ["club-1", "official-1"]);
   assert.deepEqual(new Set(r.items.map((x) => x.id)), new Set(["official-1", "club-1", "random-1", "interview-1"]));
 });
 
 test("GOAL API requests use bearer auth and normalize fixture fields", async () => {
+  assert.equal(GOALAPI.ops["sports-highlights"], "/videos?limit={limit}&offset={offset}");
   process.env.GOAL_API_KEY = "goal-api-test-key";
   const old = globalThis.fetch; let requested = "", authorization = "";
   globalThis.fetch = async (url, options) => {
