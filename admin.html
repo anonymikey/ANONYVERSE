@@ -25,6 +25,7 @@ main{padding:1.2rem;max-width:1200px;margin:0 auto;display:grid;gap:1rem}
 .c{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1rem}.c h3{margin:0 0 .5rem;font-size:1rem}.c .big{font-size:1.8rem;font-weight:800}
 .muted{color:var(--muted)}.sm{font-size:.85rem}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#666;margin-right:.4rem}.dot.up{background:var(--ok)}.dot.part{background:var(--warn)}.dot.down{background:#ff4d4d}
+.qbar{height:8px;border-radius:99px;background:#ffffff1f;overflow:hidden;margin:.45rem 0}.qbar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}.qbar.warn i{background:var(--warn)}.qbar.no i{background:#ff4d4d}
 .row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}.row.sb{justify-content:space-between}
 table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}
 .scroll{overflow-x:auto}.tag{font-size:.72rem;padding:.1rem .5rem;border-radius:99px;border:1px solid var(--line);color:var(--muted)}.tag.ok{color:var(--ok);border-color:#2ecc7155}.tag.no{color:#ff6b6b;border-color:#ff6b6b55}
@@ -86,7 +87,7 @@ pre{background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:.
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let S={tab:"Overview",cfg:null,health:null,breaker:{},timer:null,ops:{},disc:null};
+let S={tab:"Overview",cfg:null,health:null,breaker:{},timer:null,ops:{},disc:null,youtube:null};
 const TABS=["Overview","Providers","Routing","Health","Endpoints","Tester"];
 const toast=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2600)};
 async function api(a,body){
@@ -103,7 +104,7 @@ $("#nav").innerHTML=TABS.map(t=>`<button data-t="${t}">${t}</button>`).join("");
 $("#nav").onclick=e=>{const t=e.target.dataset.t;if(t)go(t)};
 async function go(t){
   S.tab=t;clearInterval(S.timer);document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.t===t));
-  try{const st=await api("state");Object.assign(S,{cfg:st.cfg,health:st.health,breaker:st.breaker,ops:st.ops,persistent:st.persistent,storeError:st.storeError,siteUrl:st.siteUrl});await V[t]()}catch(e){$("#main").innerHTML=`<div class="warn">${esc(e.message)}</div>`}
+  try{const st=await api("state");Object.assign(S,{cfg:st.cfg,health:st.health,breaker:st.breaker,ops:st.ops,persistent:st.persistent,storeError:st.storeError,siteUrl:st.siteUrl,youtube:st.youtube});await V[t]()}catch(e){$("#main").innerHTML=`<div class="warn">${esc(e.message)}</div>`}
 }
 const P=()=>Object.values(S.cfg.providers);
 const status=id=>{const it=(S.health?.items||[]).filter(x=>x.id===id&&x.domain!=="health");if(!it.length)return["","unknown"];const ok=it.filter(x=>x.ok).length;return ok===it.length?["up","operational"]:ok?["part","partial"]:["down","down"]};
@@ -116,15 +117,16 @@ V.Overview=async()=>{
   for(const [k,v] of Object.entries(us.totals)){const [p,,f]=k.split("|");const a=agg[p]||={req:0,err:0,ms:0};a[f]+=+v}
   const days=us.days.map(d=>{let req=0,err=0;for(const [k,v] of Object.entries(d)){if(k.endsWith("|req"))req+=+v;if(k.endsWith("|err"))err+=+v}return{day:d.day,req,err}});
   const max=Math.max(1,...days.map(d=>d.req)),tot=days.reduce((s,d)=>s+d.req,0),te=days.reduce((s,d)=>s+d.err,0);
-  const items=S.health?.items||[],bad=items.filter(x=>!x.ok).length;
+  const items=S.health?.items||[],bad=items.filter(x=>!x.ok).length,yt=S.youtube;
   $("#main").innerHTML=`${storeNote()}
   <div class="cards">
    <div class="c"><h3>Requests (7 days)</h3><div class="big">${tot}</div><div class="muted sm">${te} failed${tot?` (${(te/tot*100).toFixed(1)}%)`:""}</div></div>
    <div class="c"><h3>Providers</h3><div class="big">${P().filter(p=>p.enabled!==false).length}<span class="muted sm"> / ${P().length} enabled</span></div></div>
    <div class="c"><h3>Last health check</h3><div class="big">${S.health?(bad?`<span style="color:#ff6b6b">${bad} issue${bad>1?"s":""}</span>`:"All good"):"Not run"}</div><div class="muted sm">${S.health?new Date(S.health.t).toLocaleString():"Open the Health tab"}</div></div>
    <div class="c"><h3>Storage</h3><div class="big">${S.persistent?"Upstash":"Memory"}</div><div class="muted sm">${S.persistent?"Persistent":"Resets on cold start"}</div></div>
+   <div class="c"><h3>YouTube quota (today)</h3><div class="big">${yt?yt.units:"?"}<span class="muted sm"> / ${yt?yt.budget:"?"} units</span></div><div class="qbar ${yt?.blocked?"no":yt?.cooling?"warn":""}"><i style="width:${yt?yt.percent:0}%"></i></div><div class="muted sm">${yt?`${yt.searches} search${yt.searches===1?"":"es"} · ${yt.percent}% of budget · ${yt.blocked?`<b style="color:#ff4d4d">blocked, calls skipped</b>`:yt.cooling?`<b style="color:var(--warn)">cooling down</b> after rate limiting`:`<b style="color:var(--ok)">available</b>`}`:""}</div><div class="muted sm">${yt?`Resets ${esc(new Date(yt.resetsAt).toLocaleString())} · 1 search = 100 units · cache hits are free`:""}</div></div>
   </div>
-  <div class="c"><h3>Routing now</h3><div class="cards">${S.cfg&&Object.entries(S.cfg.domains).map(([d,c])=>{const act=(c.mode==="manual"?[c.manual]:c.order).filter(id=>S.cfg.providers[id]?.enabled!==false&&!tripped(id))[0]||"none";return`<div><b style="text-transform:capitalize">${d}</b><div class="muted sm">${c.mode==="auto"?"Auto failover":c.mode==="manual"?"Manual":"Merge all"}</div><div><span class="dot ${act==="none"?"down":"up"}"></span>${esc(act)}</div></div>`}).join("")}</div></div>
+  <div class="c"><h3>Routing now</h3><div class="cards">${S.cfg&&Object.entries(S.cfg.domains).map(([d,c])=>{const act=(c.mode==="manual"?[c.manual]:c.order).filter(id=>S.cfg.providers[id]?.enabled!==false&&!tripped(id))[0]||"none";return`<div><b style="text-transform:capitalize">${d}</b><div class="muted sm">${c.mode==="auto"?"Auto failover":c.mode==="manual"?"Manual":"Merge all"}</div><div><span class="dot ${act==="none"||(act==="youtube"&&S.youtube?.blocked)?"down":act==="youtube"&&S.youtube?.cooling?"part":"up"}"></span>${esc(act)}${act==="youtube"&&S.youtube?.blocked?' <span class="tag no">quota blocked</span>':act==="youtube"&&S.youtube?.cooling?' <span class="tag">cooling down</span>':""}</div></div>`}).join("")}</div></div>
   <div class="c"><h3>Requests per day</h3><div class="bars">${days.map(d=>`<div class="bar" title="${d.req} requests, ${d.err} failed"><small class="muted">${d.req}</small><i style="height:${d.req/max*100}%"><b style="height:${d.req?d.err/d.req*100:0}%"></b></i><small class="muted">${d.day.slice(5)}</small></div>`).join("")}</div><div class="muted sm">Red = failed requests</div></div>
   <div class="c scroll"><h3>Usage by provider (all time)</h3><table><tr><th>Provider</th><th>Requests</th><th>Errors</th><th>Avg latency</th></tr>${Object.entries(agg).map(([p,a])=>`<tr><td>${esc(p)}</td><td>${a.req}</td><td>${a.err}</td><td>${a.req-a.err>0?Math.round(a.ms/(a.req-a.err))+" ms":"-"}</td></tr>`).join("")||'<tr><td colspan="4" class="muted">No traffic recorded yet.</td></tr>'}</table></div>
   <div class="c scroll"><h3>Recent requests</h3><table><tr><th>Time</th><th>Provider</th><th>Section</th><th>Operation</th><th>Result</th><th>ms</th></tr>${us.log.slice(0,40).map(l=>`<tr><td>${new Date(l.t).toLocaleTimeString()}</td><td>${esc(l.p)}</td><td>${esc(l.d)}</td><td>${esc(l.o)}</td><td>${l.ok?'<span class="tag ok">ok</span>':`<span class="tag no">fail</span> <span class="muted sm">${esc(l.e||"")}</span>`}</td><td>${l.ms}</td></tr>`).join("")||'<tr><td colspan="6" class="muted">Nothing yet.</td></tr>'}</table></div>`;

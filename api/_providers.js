@@ -175,8 +175,17 @@ const ytFreshMs = () => {
   return Number.isFinite(configured) && process.env.ANV_YT_CACHE_MS !== undefined && process.env.ANV_YT_CACHE_MS !== "" ? Math.max(0, configured) : 5 * 60 * 1000;
 };
 // Google resets the YouTube quota at midnight Pacific, so the budget day follows Pacific time too.
-const ytDay = () => new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const PT_ZONE = "America/Los_Angeles";
+const ptParts = (date) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: PT_ZONE, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(date).map(({ type, value }) => [type, value]));
+const ytDay = () => { const p = ptParts(new Date()); return `${p.year}-${p.month}-${p.day}`; };
 export const youtubeQuotaDay = ytDay;
+// When the quota comes back: the next midnight in Pacific time, as an ISO instant.
+export const youtubeQuotaResetAt = () => {
+  const now = new Date(), p = ptParts(now);
+  const ptWallClock = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+  const offset = ptWallClock - Math.floor(now.getTime() / 1000) * 1000;
+  return new Date(Date.UTC(+p.year, +p.month - 1, +p.day + 1) - offset).toISOString();
+};
 const ytBlockedKey = () => `anv:yt:blocked:${ytDay()}`;
 const YT_COOL_KEY = "anv:yt:cool";
 const hashKey = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
@@ -223,6 +232,17 @@ export async function reserveYoutubeUnits(units = 100) {
 export async function youtubeUnitsUsed() {
   const [flat] = await kv([["HGETALL", ytUsageKey()]]);
   return Number(flat?.[1] || 0);
+}
+// Read-only snapshot for the admin panel: spending, budget and both guards.
+export async function youtubeQuotaStatus() {
+  const result = await kv([["HGETALL", ytUsageKey()], ["GET", ytBlockedKey()], ["GET", YT_COOL_KEY]]);
+  const usage = result?.[0] || [], blocked = result?.[1], cooling = result?.[2];
+  const units = Number(usage[1] || 0), budget = ytBudget();
+  return {
+    day: ytDay(), units, budget, searches: Math.round(units / 100), remaining: Math.max(0, budget - units),
+    percent: budget ? Math.min(100, Math.round((units / budget) * 100)) : 0,
+    blocked: blocked === "1", cooling: cooling === "1", resetsAt: youtubeQuotaResetAt(),
+  };
 }
 
 export async function callProvider(p, op, vars, request, timeout = 9000, raw = false) {

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { pickList, pickSportList, findUrl, HttpError } from "./_lib.js";
 import { kv, toObj, persistent, storeState } from "./_store.js";
-import { loadConfig, saveConfig, callProvider, assertPublicUrl, safeUrl, OPS, DOMAINS } from "./_providers.js";
+import { loadConfig, saveConfig, callProvider, assertPublicUrl, safeUrl, OPS, DOMAINS, youtubeQuotaStatus } from "./_providers.js";
 import { breaker } from "./_router.js";
 
 const TOKEN = () => (process.env.ADMIN_TOKEN || "").trim();
@@ -103,7 +103,7 @@ async function handle(request) {
 
     if (a === "state") {
       const cfg = await loadConfig(true), [h] = await kv([["GET", "anv:health"]]);
-      return no({ cfg: pub(cfg), health: h ? JSON.parse(h) : null, breaker: Object.fromEntries(Object.entries(breaker).map(([k, v]) => [k, { fails: v.fails, until: v.until }])), ops: OPS, domains: DOMAINS, persistent, storeError: storeState.error, siteUrl: process.env.SITE_URL || "" });
+      return no({ cfg: pub(cfg), health: h ? JSON.parse(h) : null, breaker: Object.fromEntries(Object.entries(breaker).map(([k, v]) => [k, { fails: v.fails, until: v.until }])), ops: OPS, domains: DOMAINS, persistent, storeError: storeState.error, siteUrl: process.env.SITE_URL || "", youtube: await youtubeQuotaStatus() });
     }
     if (a === "usage") {
       const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)).reverse();
