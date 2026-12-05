@@ -122,7 +122,15 @@ const art = (it, cls = "art") => {
 };
 const sportDate = (it) => { const raw = it?.startTime, n = Number(raw); const d = raw && Number.isFinite(n) && n ? new Date(n < 100000000000 ? n * 1000 : n) : new Date(raw || ""); return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10); };
 const sportWhen = (it) => { const raw = it?.startTime, n = Number(raw); const d = raw && Number.isFinite(n) && n ? new Date(n < 100000000000 ? n * 1000 : n) : new Date(raw || ""); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
-const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
+// Only a real fixture that has not kicked off yet counts as "not started" — never a highlight, replay or finished game.
+const sportStartMs = (value) => { const numeric = Number(value); if (numeric) return numeric < 100000000000 ? numeric * 1000 : numeric; return Date.parse(value) || 0; };
+const sportNotStarted = (it) => {
+  if (!it || it.k !== "sport" || it.live || it.highlight) return false;
+  const status = String(it.status || "");
+  if (/ended|finish|complete|in.?progress|ongoing/i.test(status)) return false;
+  return sportStartMs(it.startTime) > Date.now() || /not.?start|scheduled|upcoming/i.test(status);
+};
+const sportScore = (it) => sportNotStarted(it) ? "" : it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
 const sportStatusLabel = (it) => { const status = String(it?.status || ""); if (it?.live || /live|in.?progress|ongoing|match.?ing/i.test(status)) return "LIVE NOW"; if (/not.?start|scheduled|upcoming/i.test(status)) return "UPCOMING"; if (/ended|finish|complete|full.?time|final/i.test(status)) return "FULL TIME"; return status ? status.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toUpperCase() : it?.score ? "FINAL" : "SCHEDULED"; };
 const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, sportStatusLabel(it), sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : it.k === "ch1" || it.k === "ch2" ? [it.channelTitle, it.category, "Live now"].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
 let sportsHighlightState = { items: [], autoplay: true, muted: true };
@@ -174,15 +182,15 @@ function mkRow(title, params, o = {}) {
   const row = s.querySelector(".row");
   s.querySelector(".l").onclick = () => row.scrollBy({ left: -row.clientWidth * 0.8, behavior: "smooth" });
   s.querySelector(".r").onclick = () => row.scrollBy({ left: row.clientWidth * 0.8, behavior: "smooth" });
-  const fill = (items) => {
+  const fill = (items, d) => {
     if (o.filter) items = items.filter(o.filter);
     row.innerHTML = ""; if (!items.length) { s.remove(); return; }
-    items.forEach((i) => { if (params?.s === "sports-live") i.live = true; row.append(card(i)); });
-    o.onItems?.(items); if (o.auto) autoScroll(row, o.auto);
+    items.forEach((i) => row.append(card(i)));
+    o.onItems?.(items, d); if (o.auto) autoScroll(row, o.auto);
   };
   const load = () => {
     row.innerHTML = sks(8);
-    getBrowse(params).then((d) => fill(d.items)).catch((e) => {
+    getBrowse(params).then((d) => fill(d.items, d)).catch((e) => {
       if (o.optional) { s.remove(); return; }
       row.innerHTML = `<p class="msg">Couldn’t load this row (${esc(e.message)}). <button class="chip" type="button">Retry</button></p>`; row.querySelector("button").onclick = load;
     }).finally(hideSplash);
@@ -219,10 +227,15 @@ function addLiveSportsTicker(root) {
   s.innerHTML = `<div class="live-ticker-head"><div><span class="live-pulse">LIVE</span><h3>Sports happening now</h3></div><div class="live-ticker-actions"><a href="#sports" class="chip">View all sports</a><button class="live-ticker-close" type="button" aria-label="Dismiss live sports banner" title="Dismiss">×</button></div></div><div class="live-ticker-track"><span class="msg">Checking live scores…</span></div>`;
   const track = s.querySelector(".live-ticker-track"), dismissed = new Set(lsGet("anv:live-ticker-dismissed", [])); let shown = new Set(), ready = false;
   const paint = (d) => {
-    const items = (d.items || []).filter((x) => x.live), fresh = items.filter((x) => !dismissed.has(x.id));
+    const upcoming = d?.fallback === "upcoming";
+    const items = (d.items || []).filter((x) => upcoming ? !/ended|finish|complete/i.test(x.status || "") : x.live);
+    const fresh = items.filter((x) => !dismissed.has(x.id));
     if (!fresh.length) { if (!ready) s.hidden = true; return; }
     ready = true; shown = new Set(fresh.map((x) => x.id)); s.hidden = false; track.innerHTML = "";
-    fresh.slice(0, 12).forEach((it) => { const b = document.createElement("button"); b.className = "live-ticker-match"; b.type = "button"; b.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span><b>${esc(it.title)}</b><small>${esc(it.sub || it.sportType || "Live sports")} · ${esc(sportScore(it) || it.status || "Live")}</small></span>`; b.onclick = () => openSportDetail(it); track.append(b); });
+    s.querySelector(".live-pulse").textContent = upcoming ? "NEXT" : "LIVE";
+    s.querySelector("h3").textContent = upcoming ? "Kicking off soon" : "Sports happening now";
+    s.setAttribute("aria-label", upcoming ? "Upcoming sports" : "Live sports now");
+    fresh.slice(0, 12).forEach((it) => { const b = document.createElement("button"); b.className = "live-ticker-match"; b.type = "button"; b.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span><b>${esc(it.title)}</b><small>${esc(sub(it))}</small></span>`; b.onclick = () => openSportDetail(it); track.append(b); });
     autoScroll(track, 1);
   };
   s.querySelector(".live-ticker-close").onclick = () => { shown.forEach((id) => dismissed.add(id)); lsSet("anv:live-ticker-dismissed", [...dismissed].slice(-100)); s.hidden = true; };
@@ -255,7 +268,8 @@ function viewHome(root) {
   }
   top.slice(0, 2).forEach(({ t }) => add(`Because you searched “${t}”`, { q: t }, { optional: 1 }));
   add("Trending now", { s: "trending" });
-  add("Live sports now", { s: "sports-live" }, { optional: 1, filter: (i) => i.live });
+  const liveSports = mkRow("Live sports now", { s: "sports-live" }, { optional: 1, onItems: (items, d) => { if (d?.fallback === "upcoming") liveSports.querySelector("h3").textContent = "Kicking off soon"; } });
+  root.append(liveSports);
   add("Live TV", { s: "tv-ke" }, { optional: 1 });
   add("Popular movies", { s: "popular-movies" });
   add("Popular shows", { s: "popular-series" });
@@ -414,6 +428,7 @@ function viewSports(root) {
       const results = await Promise.allSettled(requests); if (token !== seq) return;
       const lists = results.filter((r) => r.status === "fulfilled").map((r) => r.value.items || []);
       const response = results.find((r) => r.status === "fulfilled")?.value || {};
+      const liveFallback = mode === "live" && response.fallback === "upcoming";
       nextPageToken = response.nextPageToken || "";
       all = olderPage ? unique([...all, ...(lists[0] || [])]) : unique(lists[0] || []);
       previousItems = mode === "highlights" ? all.slice(12) : [];
@@ -423,14 +438,14 @@ function viewSports(root) {
         const published = (item) => { const value = String(item.startTime || ""), numeric = Number(value); return numeric ? (numeric < 100000000000 ? numeric * 1000 : numeric) : Date.parse(value) || 0; };
         all.sort((a, b) => published(b) - published(a));
       }
-      if (mode === "live") all = all.filter((it) => it.live);
+      if (mode === "live") all = all.filter((it) => it.live || liveFallback);
       if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));
       if (mode === "results") all = all.filter((it) => /finish|ended|complete/i.test(it.status || "") || it.score?.home != null || it.score?.away != null);
       const showRails = mode === "highlights" || mode === "replays";
       topRail.hidden = bottomRail.hidden = !showRails;
       if (showRails) renderRails(all);
       older.hidden = !showRails || !nextPageToken;
-      $("#sportsHeading").textContent = mode === "replays" ? "Recent official full-match replays" : mode === "live" ? "Live now" : mode === "upcoming" ? "Upcoming games" : mode === "results" ? "Latest results" : query ? `Official highlights matching “${query}”` : "Latest official highlights";
+      $("#sportsHeading").textContent = mode === "replays" ? "Recent official full-match replays" : mode === "live" ? (liveFallback ? "Next up · nothing live right now" : "Live now") : mode === "upcoming" ? "Upcoming games" : mode === "results" ? "Latest results" : query ? `Official highlights matching “${query}”` : "Latest official highlights";
       paint();
       if (!olderPage) await loadSupport();
     } catch (e) { if (token === seq) { grid.innerHTML = ""; msg.textContent = `Couldn’t load sports (${e.message}).`; } }
@@ -784,7 +799,7 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
 }
 function openPlayer(it, o = {}) {
   cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false, sportsAutoPlay: o.sportsAutoPlay ?? it.k === "sport", sportsMuted: o.sportsMuted ?? it.k === "sport", sportsQueue: o.sportsQueue || [] }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
-  const matchStatus = sportStatusLabel(it), notStarted = it.k === "sport" && !it.live && ["UPCOMING", "SCHEDULED"].includes(matchStatus);
+  const notStarted = sportNotStarted(it);
   streamNotice.hidden = !notStarted;
   streamNoticeDetail.textContent = [it.homeTeam && it.awayTeam ? `${it.homeTeam} vs ${it.awayTeam}` : "", sportWhen(it)].filter(Boolean).join(" · ") || "We’ll begin as soon as the live event starts.";
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
@@ -916,7 +931,7 @@ async function refresh(resumeAt) {
     const s = await fetchPlay(); clearTimeout(timer);
     if (s.expiresIn) timer = setTimeout(() => refresh(), Math.max(30, s.expiresIn - 90) * 1000); // refresh ~90s before expiry
     lastS = s; setSource(s, pos, play); armStall();
-  } catch (e) { ld.classList.add("off"); const upcoming = cur?.k === "sport" && !cur.live && ["UPCOMING", "SCHEDULED"].includes(sportStatusLabel(cur)); if (upcoming) ld.hidden = true; st.textContent = upcoming ? "Live coverage will appear when the event begins." : `Couldn’t start playback (${e.message}).`; }
+  } catch (e) { ld.classList.add("off"); const upcoming = sportNotStarted(cur); if (upcoming) ld.hidden = true; st.textContent = upcoming ? "Live coverage will appear when the event begins." : `Couldn’t start playback (${e.message}).`; }
   finally { recovering = false; }
 }
 const mediaErr = () => { const e = vid.error; return e ? ["", "aborted", "network error", "decode error", "source not supported"][e.code] || "code " + e.code : "unknown"; };

@@ -27,6 +27,27 @@ const youtubeItems = (op, data) => {
     return Number(youtubeCategory(op, b)) - Number(youtubeCategory(op, a));
   });
 };
+const startMs = (value) => {
+  const numeric = Number(value);
+  if (numeric) return numeric < 100000000000 ? numeric * 1000 : numeric;
+  return Date.parse(value) || 0;
+};
+// When nothing is genuinely live, the next fixtures stand in for the live row.
+const upcomingFixtures = async (request, date) => {
+  try {
+    const r = await runList(request, "sports", "sports-today", { page: 1, date }, { accept: (d) => pickSportList(d).length > 0 });
+    const now = Date.now() - 10 * 60000, seen = new Set(), upcoming = [];
+    for (const { p: prov, data } of r.results) {
+      for (const x of pickSportList(data)) {
+        const it = normSport(x), start = startMs(it.startTime);
+        if (!it.id || it.live || !start || start < now || /ended|finish|complete/i.test(it.status || "")) continue;
+        const key = String(it.title).toLowerCase();
+        if (seen.has(key)) continue; seen.add(key); upcoming.push({ ...it, p: prov.id });
+      }
+    }
+    return upcoming.sort((a, b) => startMs(a.startTime) - startMs(b.startTime)).slice(0, 12);
+  } catch { return []; }
+};
 const youtubeQuery = (op, raw) => {
   const q = String(raw || "").trim();
   if (["sports-replays", "sports-youtube-replays"].includes(op)) return q ? `${q} full match` : "football full match replay";
@@ -69,6 +90,12 @@ export async function GET(request) {
         const key = String(it.title ?? it.name).toLowerCase() + "|" + (it.year || it.id || it.slug);
         if (seen.has(key)) continue; seen.add(key); items.push({ ...it, p: prov.id });
       }
+    }
+    if (op === "sports-live") {
+      const live = items.filter((item) => item.live), cache = "public, s-maxage=30, stale-while-revalidate=120";
+      if (live.length) return json({ items: live, kind: m.k }, 200, cache);
+      const upcoming = await upcomingFixtures(request, date);
+      return json({ items: upcoming, kind: m.k, fallback: upcoming.length ? "upcoming" : "" }, 200, cache);
     }
     const videoProvider = r.results.find(({ p: provider }) => provider.id === "youtube");
     const nextPageToken = videoProvider ? String(videoProvider.data?.nextPageToken || "") : "";

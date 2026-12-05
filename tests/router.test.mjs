@@ -106,6 +106,45 @@ test("live and upcoming sports use only XCasper", async () => {
   assert.equal(upcoming.items[0].title, "Home vs Away"); assert.equal(upcoming.items[0].p, "xcasper");
   assert.equal(live.provider, undefined); assert.equal(upcoming.provider, undefined);
 });
+test("sports-live keeps only genuinely live games", async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    const target = String(u);
+    if (target.includes("/api/live/schedule")) throw new Error("the schedule is not needed while a game is live");
+    if (target.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [
+      { id: "live-1", homeTeam: { name: "Bologna" }, awayTeam: { name: "Roma" }, status: "MatchIng", startTime: String(Date.now() - 1800000) },
+      { id: "done-1", homeTeam: { name: "Toulouse" }, awayTeam: { name: "PSG" }, status: "MatchEnded", startTime: String(Date.now() - 7200000) },
+    ] } });
+    return new Response("{}", { status: 404 });
+  };
+  const r = await (await get("s=sports-live")).json();
+  globalThis.fetch = old;
+  assert.deepEqual(r.items.map((x) => x.id), ["live-1"]);
+  assert.equal(r.items[0].live, true);
+  assert.equal(r.fallback, undefined);
+});
+
+test("sports-live falls back to the next fixtures when every match has ended", async () => {
+  const old = globalThis.fetch, soon = Date.now() + 3 * 3600000;
+  globalThis.fetch = async (u) => {
+    const target = String(u);
+    if (target.includes("/api/live/schedule")) return Response.json({ success: true, data: { matchList: [
+      { id: "later-1", homeTeam: { name: "Arsenal" }, awayTeam: { name: "Everton" }, status: "MatchNotStart", startTime: String(soon + 5400000) },
+      { id: "past-1", homeTeam: { name: "Spurs" }, awayTeam: { name: "Fulham" }, status: "MatchNotStart", startTime: String(Date.now() - 86400000) },
+      { id: "next-1", homeTeam: { name: "Chelsea" }, awayTeam: { name: "Liverpool" }, status: "MatchNotStart", startTime: String(soon) },
+    ] } });
+    if (target.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [
+      { id: "done-1", homeTeam: { name: "Toulouse" }, awayTeam: { name: "PSG" }, status: "MatchEnded", startTime: String(Date.now() - 7200000) },
+    ] } });
+    return new Response("{}", { status: 404 });
+  };
+  const r = await (await get("s=sports-live")).json();
+  globalThis.fetch = old;
+  assert.equal(r.fallback, "upcoming");
+  assert.deepEqual(r.items.map((x) => x.id), ["next-1", "later-1"]);
+  assert.ok(r.items.every((item) => item.live === false));
+});
+
 test("a 403 from the first provider fails over", async () => {
   const r = await (await get("s=trending")).json();
   assert.equal(r.provider, undefined); assert.equal(r.providers, undefined); assert.equal(r.items[0].title, "Backup Movie");

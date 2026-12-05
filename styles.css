@@ -134,12 +134,13 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(8px)}
 .stage .ld img{width:52px;height:52px;border-radius:12px}
 .stage .ld.off{opacity:0}
 .status{position:absolute;left:0;right:0;bottom:0;padding:.5rem 1rem;font-size:.85rem;background:linear-gradient(transparent,#000d);pointer-events:none}
-.stream-notice{position:absolute;z-index:8;inset:auto 1rem 3.2rem;display:flex;align-items:center;gap:1rem;width:max-content;max-width:calc(100% - 2rem);margin:auto;padding:1rem 1.25rem;border:1px solid color-mix(in srgb,var(--red) 55%,var(--line));border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 14px 40px #000a;animation:streamNoticeIn .45s ease both}
+.stream-notice{position:absolute;z-index:8;inset:auto 0 4.4rem;display:flex;align-items:center;gap:.9rem;width:min(560px,calc(100% - 2rem));max-width:calc(100% - 2rem);margin-inline:auto;padding:.9rem 1.1rem;border:1px solid color-mix(in srgb,var(--red) 55%,var(--line));border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 14px 40px #000a;animation:streamNoticeIn .45s ease both}
 .stream-notice[hidden]{display:none!important}
-.stream-notice>div{display:grid;gap:.2rem}.stream-notice strong{font-size:clamp(.95rem,2vw,1.15rem);letter-spacing:.01em}.stream-notice span:not(.stream-notice-pulse){color:var(--muted);font-size:.85rem}
+.stream-notice>div{display:grid;gap:.25rem;min-width:0}.stream-notice strong{font-size:clamp(.95rem,2vw,1.15rem);letter-spacing:.01em;overflow-wrap:anywhere}.stream-notice span:not(.stream-notice-pulse){color:var(--muted);font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
 .stream-notice-pulse{position:relative;width:12px;height:12px;flex:none;border-radius:50%;background:var(--red);animation:streamPulse 1.5s ease-in-out infinite}
 .stream-notice-pulse::after{content:"";position:absolute;inset:-6px;border:1px solid var(--red);border-radius:50%;animation:streamRing 1.5s ease-out infinite}
 @keyframes streamNoticeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes streamPulse{50%{opacity:.55;scale:.8}}@keyframes streamRing{to{opacity:0;scale:1.8}}
+@media(max-width:640px){.stream-notice{inset:auto .7rem 3.8rem;width:auto;max-width:none;padding:.7rem .85rem;gap:.6rem;border-radius:12px}.stream-notice strong{font-size:.9rem}.stream-notice span:not(.stream-notice-pulse){font-size:.76rem}}
 #playBtn{position:absolute;inset:0;margin:auto;width:max-content;height:max-content}
 @media(prefers-reduced-motion:reduce){.stream-notice,.stream-notice-pulse,.stream-notice-pulse::after{animation:none}}
 .pinfo{padding:1rem 1.25rem;display:flex;gap:.7rem;justify-content:space-between;align-items:center;flex-wrap:wrap}
