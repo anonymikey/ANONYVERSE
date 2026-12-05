@@ -22,7 +22,7 @@ const { GET: browse } = await import("../api/browse.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
-const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
+const { normSport, normAudio, normTitle, pickSportList, fail, HttpError } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
@@ -38,6 +38,12 @@ test("live and upcoming sports use only XCasper", async () => {
 test("a 403 from the first provider fails over", async () => {
   const r = await (await get("s=trending")).json();
   assert.equal(r.provider, undefined); assert.equal(r.providers, undefined); assert.equal(r.items[0].title, "Backup Movie");
+});
+test("public provider errors do not expose source names or environment variables", async () => {
+  const response = await fail(new HttpError(500, "framex: environment variable FRAMEX_API_KEY is not set"));
+  const body = await response.json();
+  assert.equal(body.error, "Content is temporarily unavailable. Please try again shortly.");
+  assert.doesNotMatch(JSON.stringify(body), /framex|FRAMEX_API_KEY/i);
 });
 test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
 test("sports detail route allows page-only news and league standings IDs", async () => {

@@ -8,7 +8,12 @@ export class HttpError extends Error {
 export const json = (data, status = 200, cache = "no-store") =>
   Response.json(data, { status, headers: { "Cache-Control": cache } });
 
-export const fail = (e) => json({ error: e instanceof HttpError ? e.message : "Upstream error" }, e.status || 502);
+export const fail = (e) => {
+  const status = e.status || 502;
+  const message = e instanceof HttpError ? e.message : "Upstream error";
+  const sensitive = /framex|xcasper|goalapi|davetech|youtube|environment variable|api.?key|authorization|bearer|source(s)? failed/i.test(message);
+  return json({ error: sensitive || status >= 500 || [401, 403, 429].includes(status) ? "Content is temporarily unavailable. Please try again shortly." : message }, status);
+};
 
 // FRAMEX responses vary by route, so these helpers search defensively.
 export function pickList(d, depth = 0) {
