@@ -85,7 +85,7 @@ async function handle(request) {
     if (a === "me") return no({ configured: !!TOKEN(), authed: authed(request), persistent, storeError: storeState.error });
     if (a === "login") {
       if (request.method !== "POST") return no({ error: "POST only" }, 405);
-      if (!TOKEN()) return no({ error: "ADMIN_TOKEN is not set in Vercel" }, 503);
+      if (!TOKEN()) return no({ error: "ADMIN_TOKEN is not set" }, 503);
       const ip = (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "anon";
       const rec = tries.get(ip) || { n: 0, t: Date.now() };
       if (Date.now() - rec.t > 600000) { rec.n = 0; rec.t = Date.now(); }

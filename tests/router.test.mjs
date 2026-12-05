@@ -7,6 +7,7 @@ process.env.ANV_YT_CACHE_MS = "0"; // each mocked test gets its own fetch; the c
 globalThis.fetch = async (u) => {
   u = String(u);
   if (u.includes("movieapi.xcasper.space/api/live/schedule")) return Response.json({ success: true, data: { matchList: [{ id: "x-upcoming", team1: { name: "Home" }, team2: { name: "Away" }, status: "NotStarted" }] } });
+  if (u.includes("movieapi.xcasper.space/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
   if (u.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "x-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
   if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
   if (u.includes("framex") && u.includes("movies/trending")) return new Response('{"error":"This API key is not allowed for this domain"}', { status: 403 });
@@ -113,6 +114,7 @@ test("sports-live keeps only genuinely live games", async () => {
   globalThis.fetch = async (u) => {
     const target = String(u);
     if (target.includes("/api/live/schedule")) throw new Error("the schedule is not needed while a game is live");
+    if (target.includes("/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
     if (target.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [
       { id: "live-1", homeTeam: { name: "Bologna" }, awayTeam: { name: "Roma" }, status: "MatchIng", startTime: String(Date.now() - 1800000) },
       { id: "done-1", homeTeam: { name: "Toulouse" }, awayTeam: { name: "PSG" }, status: "MatchEnded", startTime: String(Date.now() - 7200000) },
@@ -690,6 +692,7 @@ test("GOAL API stops at 1,000 requests and video fallback moves to YouTube", asy
       upstreamCalls++;
       return Response.json({ items: [{ id: { videoId: "fallback-video" }, snippet: { title: "Chelsea match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/fallback-video/default.jpg" } } } }] });
     }
+    if (target.includes("movieapi.xcasper.space") && target.includes("/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
     if (target.includes("movieapi.xcasper.space") && target.endsWith("/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "backup-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
     return new Response("{}", { status: 404 });
   };

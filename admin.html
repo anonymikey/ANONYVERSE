@@ -77,7 +77,7 @@ pre{background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:.
 </style>
 </head>
 <body>
-<section id="login" hidden><form class="box" id="lf" autocomplete="off"><img src="/assets/logo.png" alt=""><h2 style="margin:0">Admin sign in</h2><p class="muted sm" style="margin:0">Enter the token you set as <b>ADMIN_TOKEN</b> in Vercel.</p>
+<section id="login" hidden><form class="box" id="lf" autocomplete="off"><img src="/assets/logo.png" alt=""><h2 style="margin:0">Admin sign in</h2><p class="muted sm" style="margin:0">Enter the admin token.</p>
 <input id="tok" type="password" placeholder="Admin token" autocomplete="current-password" required><button class="btn red" type="submit">Sign in</button><div class="err" id="lerr"></div></form></section>
 <div id="app" hidden>
 <header><img src="/assets/logo.png" alt=""><b>ANONYVERSE</b><span class="muted">Admin</span><nav id="nav"></nav><a class="btn sm" href="/" target="_blank">Open site</a><button class="btn sm" id="out">Sign out</button></header>
@@ -97,7 +97,7 @@ async function api(a,body){
   if(!r.ok)throw new Error(d.error||r.status); return d;
 }
 function showLogin(m){$("#app").hidden=true;$("#login").hidden=false;$("#lerr").textContent=m||"";clearInterval(S.timer)}
-async function boot(){const me=await api("me");if(!me.configured)return showLogin("ADMIN_TOKEN is not set in Vercel yet.");if(!me.authed)return showLogin();$("#login").hidden=true;$("#app").hidden=false;go(S.tab)}
+async function boot(){const me=await api("me");if(!me.configured)return showLogin("ADMIN_TOKEN is not set yet.");if(!me.authed)return showLogin();$("#login").hidden=true;$("#app").hidden=false;go(S.tab)}
 $("#lf").onsubmit=async e=>{e.preventDefault();try{await api("login",{token:$("#tok").value});$("#tok").value="";boot()}catch(er){$("#lerr").textContent=er.message}};
 $("#out").onclick=async()=>{await api("logout",{});showLogin()};
 $("#nav").innerHTML=TABS.map(t=>`<button data-t="${t}">${t}</button>`).join("");

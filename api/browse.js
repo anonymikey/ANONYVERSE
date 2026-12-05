@@ -1,6 +1,6 @@
 import { json, fail, pickList, pickSportList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
 import { runList } from "./_router.js";
-import { OPS } from "./_providers.js";
+import { OPS, callProvider, loadConfig } from "./_providers.js";
 
 const slug = (v) => (/^[\w.-]{1,80}$/.test(v || "") ? v : null);
 const chip = (x) => (typeof x === "string" ? { name: x, slug: slugify(x) } : { name: nameOf(x) || x.label, slug: x.slug ?? x.code ?? x.id ?? x.path });
@@ -115,7 +115,30 @@ export async function GET(request) {
     }
     if (op === "sports-live") {
       const live = items.filter((item) => item.live), cache = "public, s-maxage=30, stale-while-revalidate=120";
-      if (live.length) return json({ items: live, kind: m.k }, 200, cache);
+      // A live card is only useful when its broadcast actually resolves: xcasper returns 404 for matches
+      // whose upstream stream is not provisioned (text-only feeds, not-yet-started broadcasts). Probe each
+      // one and drop the dead streams so users never reach "Couldn't start playback".
+      let alive = live;
+      if (live.length) {
+        let provider = null;
+        try { provider = (await loadConfig()).providers?.xcasper; } catch { provider = null; }
+        if (provider && provider.enabled !== false && provider.ops?.["sports-live-stream"]) {
+          const results = await Promise.allSettled(live.map((item) =>
+            callProvider(provider, "sports-live-stream", { id: item.id }, request, 4000)
+              .then((d) => { if (!d?.url) throw Object.assign(new Error("no stream url"), { status: 404 }); return item; })
+          ));
+          alive = live.filter((_, i) => {
+            const r = results[i];
+            if (r.status === "fulfilled") return true;
+            const status = r.reason?.status;
+            // Keep matches whose probe failed for a transient/upstream reason (5xx, network, timeout);
+            // only drop streams confirmed dead (4xx).
+            if (typeof status === "number" && status >= 400 && status < 500) return false;
+            return true;
+          });
+        }
+      }
+      if (alive.length) return json({ items: alive, kind: m.k }, 200, cache);
       const upcoming = await upcomingFixtures(request, date);
       return json({ items: upcoming, kind: m.k, fallback: upcoming.length ? "upcoming" : "" }, 200, cache);
     }
