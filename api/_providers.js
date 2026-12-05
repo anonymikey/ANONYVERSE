@@ -215,6 +215,30 @@ export async function cachedYoutubeLookup(key) {
 export async function storeYoutubeLookup(key, data) {
   await kv([["SET", key, JSON.stringify({ at: Date.now(), data }), "EX", Math.round(YT_STALE_MS / 1000)]]);
 }
+
+/* ---- Live sports playlists
+   Resolving a live match costs a provider call and a manifest probe, which is most of the delay before
+   a game starts. The playlist URL is stable for the whole broadcast, so keep it briefly: a replay (stall
+   recovery, another viewer) starts instantly, and the short window still lets a new broadcast be picked up. */
+const liveCacheMs = () => {
+  const configured = Number(process.env.ANV_LIVE_CACHE_MS);
+  return Number.isFinite(configured) && process.env.ANV_LIVE_CACHE_MS !== undefined && process.env.ANV_LIVE_CACHE_MS !== "" ? Math.max(0, configured) : 45 * 1000;
+};
+const liveKey = (key) => `anv:live:${key}`;
+export async function cachedLiveStream(key) {
+  if (liveCacheMs() <= 0) return null;
+  try {
+    const [raw] = await kv([["GET", liveKey(key)]]);
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    if (!entry?.url || Date.now() - Number(entry.at || 0) >= liveCacheMs()) return null;
+    return { url: entry.url, type: entry.type || "hls", provider: entry.provider || "" };
+  } catch { return null; }
+}
+export async function storeLiveStream(key, stream) {
+  if (liveCacheMs() <= 0 || !stream?.url) return;
+  try { await kv([["SET", liveKey(key), JSON.stringify({ ...stream, at: Date.now() }), "EX", Math.max(60, Math.ceil(liveCacheMs() / 1000) + 30)]]); } catch {}
+}
 const youtubeQuotaError = (detail) => /quota|dailyLimit|rateLimit|limit exceeded/i.test(detail || "");
 // One search costs 100 units and the default daily quota is 10,000, so spend against a budget we can see.
 const ytUsageKey = () => `anv:yt:usage:${ytDay()}`;

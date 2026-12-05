@@ -1,5 +1,6 @@
 import { json, fail, findKey, findUrl, typeOfUrl, limited, HttpError } from "./_lib.js";
 import { session, findMatch } from "./_router.js";
+import { cachedLiveStream, storeLiveStream } from "./_providers.js";
 
 const num = (v) => (/^\d{1,4}$/.test(v || "") ? v : undefined);
 const RES = new Set(["360", "480", "720", "1080"]);
@@ -41,6 +42,13 @@ export async function GET(request) {
   const pref = p.get("p") || "framex", title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4), contentType = p.get("contentType") || "";
   const skip = (p.get("skip") || "").split(",").filter(Boolean).slice(0, 6);
   const country = /^[a-z]{2}$/i.test(p.get("country") || "") ? p.get("country").toLowerCase() : undefined;
+  // A live match keeps one playlist for the broadcast: skip the provider call and manifest probe while it
+  // is still fresh, unless the client is retrying because that URL stopped working.
+  const liveKey = op === "sports-live-stream" ? `${pref}:${id}` : "";
+  if (liveKey && !skip.length) {
+    const cached = await cachedLiveStream(liveKey);
+    if (cached) return json({ ...cached, provider: cached.provider || pref, matched: (cached.provider || pref) !== pref, cached: true });
+  }
   let S, last;
   try {
     S = await session(request, domain, op, { prefer: pref, skip });
@@ -52,6 +60,7 @@ export async function GET(request) {
         const d = await S.call(prov, op, { id: playbackId, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
         if (prov.id !== "framex") { const probe = await verifyStream(r.url, r.type); if (probe?.type) r.type = probe.type; }
+        if (liveKey && r.type === "hls") await storeLiveStream(liveKey, { url: r.url, type: r.type, provider: prov.id });
         return json({ ...r, provider: prov.id, matched: prov.id !== pref });
       } catch (e) { last = e; }
     }

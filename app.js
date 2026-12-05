@@ -138,7 +138,24 @@ const openSportHighlight = (it) => {
   const queue = sportsHighlightState.items.filter((item) => item.id !== it.id);
   openPlayer(it, { sportsAutoPlay: sportsHighlightState.autoplay, sportsMuted: sportsHighlightState.muted, sportsQueue: queue });
 };
-const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" && it.highlight && it.media ? openSportHighlight(it) : it.k === "sport" ? openSportDetail(it) : openPlayer(it);
+/* A live broadcast serves one stable playlist, so resolve it before the tap: the card warms it on hover or
+   focus, the match centre warms it on open, and the preconnect below opens the TLS connection to its host. */
+const warmed = new Map();
+function preconnect(url) {
+  let u; try { u = new URL(url, location.href); } catch { return; }
+  if (u.protocol !== "https:" || u.origin === location.origin || document.querySelector(`link[data-preconnect="${u.origin}"]`)) return;
+  ["preconnect", "dns-prefetch"].forEach((rel) => { const link = document.createElement("link"); link.rel = rel; link.href = u.origin; link.dataset.preconnect = u.origin; if (rel === "preconnect") link.crossOrigin = "anonymous"; document.head.append(link); });
+}
+function warmLiveStream(it) {
+  if (!it || it.k !== "sport" || !it.live || it.highlight || !it.id) return;
+  const seen = warmed.get(it.id);
+  if (seen && Date.now() - seen < 20000) return;
+  warmed.set(it.id, Date.now());
+  api("/api/play", { k: "sport", id: it.id, p: it.p || "", live: "1", sportType: it.sportType || "football", date: sportDate(it) })
+    .then((s) => { if (s?.url) preconnect(s.url); }).catch(() => {});
+}
+// A live game starts playing on one tap; the player's Match centre button opens the details instead.
+const open = (it) => it.k === "audio" ? openPlayer(it) : isMedia(it) ? openDetail(it) : it.k === "sport" && it.highlight && it.media ? openSportHighlight(it) : it.k === "sport" && !it.live ? openSportDetail(it) : openPlayer(it);
 function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
   if (it.k === "sport" && it.highlight) { const a = document.createElement("div"); a.className = "sport-highlight-art"; a.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>${ico("play", 24)}</span>`; c.append(a); }
@@ -151,6 +168,7 @@ function card(it, onWL) {
   if (it.pct) { const pb = document.createElement("div"); pb.className = "pbar"; pb.innerHTML = `<i style="width:${Math.round(it.pct)}%"></i>`; c.append(pb); }
   const cap = document.createElement("div"); cap.className = "cap"; cap.innerHTML = `<b>${esc(it.title)}</b><span>${esc(it.resume?.label || sub(it))}</span>`; c.append(cap);
   c.onclick = () => (it.resume ? openPlayer(it, it.resume) : open(it)); c.onkeydown = (e) => { if (e.key === "Enter") open(it); };
+  if (it.k === "sport" && it.live && !it.highlight) { c.addEventListener("pointerenter", () => warmLiveStream(it), { passive: true }); c.addEventListener("focus", () => warmLiveStream(it)); }
   return c;
 }
 const sks = (n) => '<div class="sk"></div>'.repeat(n);
@@ -398,6 +416,7 @@ function viewSports(root) {
     msg.textContent = source.length ? "" : `No ${mode === "replays" ? "replays" : mode === "live" ? "live games" : mode === "upcoming" ? "upcoming games" : mode === "results" ? "results" : "highlights"} found${query ? ` for “${query}”` : " yet"}. Try another team or league.`;
     previousRow.innerHTML = ""; old.slice(0, 12).forEach((it) => previousRow.append(card(it)));
     previous.hidden = !old.length || mode !== "highlights";
+    if (mode === "live") warmLiveStream(source[0]);
   };
   const loadSupport = async () => {
     if (mode === "live" || mode === "upcoming" || mode === "results") { support.hidden = true; return; }
@@ -675,11 +694,24 @@ function sportPayloadView(payload, kind) {
   const table = sportTable(rows, kind);
   return overview || h2h || players || table || sportInfo(root) || `<p class="msg">No displayable details are available yet.</p>`;
 }
+function sportPanel(id, label, inner) {
+  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><span class="sport-panel-kicker">MATCH CENTRE</span><h4>${esc(label)}</h4></div>${inner}</article>`;
+}
 function sportSection(id, label, payload, kind) {
   if (!payload) return "";
-  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><span class="sport-panel-kicker">MATCH CENTRE</span><h4>${esc(label)}</h4></div>${sportPayloadView(payload, kind)}</article>`;
+  return sportPanel(id, label, sportPayloadView(payload, kind));
+}
+// Goal API does not cover every live game (XCasper fixtures often have no matching id), so the overview falls
+// back to what the fixture itself carries instead of showing a load error during a broadcast.
+function sportLocalOverview(it) {
+  const facts = [
+    ["Competition", it.sub], ["Sport", sportLabel(it.sportType || "Football")], ["Kickoff", sportWhen(it) || it.timeDesc],
+    ["Status", sportStatusLabel(it)], ["Score", sportScore(it)], ["Venue", it.venue],
+  ].filter(([, value]) => value);
+  return `<div class="sport-overview"><div class="sport-overview-grid">${facts.map(([name, value]) => `<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`).join("")}</div></div><p class="msg">Detailed match data isn’t available for this game yet, but live coverage is unaffected.</p>`;
 }
 async function openSportDetail(it) {
+  warmLiveStream(it);
   const tok = ++dTok, when = sportWhen(it), score = sportScore(it), league = it.sub || "Sports";
   const stage = it.round || it.timeDesc || (it.live ? "In progress" : "Match centre");
   box.innerHTML = `<div class="sport-detail-head ${it.live ? "is-live" : ""}"><div class="sport-hero-glow"></div><div class="sport-crest home"><span class="sport-team-orbit">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : `<b>${esc((it.homeTeam || "H")[0])}</b>`}</span><b>${esc(it.homeTeam || "Home")}</b></div><div class="sport-scoreboard"><span class="tag ${it.live ? "live-tag" : ""}">${it.live ? `<i></i>` : ""}${esc(sportStatusLabel(it))}</span><strong>${esc(score || "VS")}</strong><small>${esc(league)}${when ? " · " + esc(when) : ""}</small><span class="sport-hero-line"><i></i><b>${esc(stage)}</b><i></i></span></div><div class="sport-crest away"><span class="sport-team-orbit">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : `<b>${esc((it.awayTeam || "A")[0])}</b>`}</span><b>${esc(it.awayTeam || "Away")}</b></div></div><div class="sport-workspace"><div class="sport-meta"><span><small>League</small><b>${esc(league)}</b></span><span><small>Sport</small><b>${esc(it.sportType || "Football")}</b></span><span><small>Kickoff</small><b>${esc(when || it.timeDesc || "Time unavailable")}</b></span><span><small>Stage</small><b>${esc(stage)}</b></span></div><div class="actions" id="sportActions"></div><nav class="sport-detail-nav" aria-label="Match details sections"><button class="is-active" data-to="sportOverview" aria-pressed="true">Overview</button><button data-to="sportStats" aria-pressed="false">Stats</button><button data-to="sportEvents">Events</button><button data-to="sportLineup">Lineups</button><button data-to="sportTable">Table</button><button data-to="sportH2H">Head to head</button><button data-to="sportCards">Cards</button><button data-to="sportSubs">Substitutions</button><button data-to="sportCommentary">Commentary</button><button data-to="sportScorers">Top scorers</button><button data-to="sportHighlights">Highlights</button><button data-to="sportNews">News</button></nav><div class="sport-panels" id="sportPanels"><div class="sport-loading"><i></i><i></i><i></i><span>Loading match intelligence…</span></div></div></div>`;
@@ -718,7 +750,9 @@ async function openSportDetail(it) {
       loaded.set(sectionId, content); B.innerHTML = content;
       B.querySelectorAll(".sport-player-card img, .sport-h2h-row img, .sport-overview-badge").forEach((image) => image.addEventListener("error", () => { if (image.classList.contains("sport-overview-badge") || image.closest(".sport-h2h-row")) image.remove(); else { const fallback = document.createElement("i"); fallback.setAttribute("aria-hidden", "true"); fallback.textContent = image.alt.slice(0, 1) || "?"; image.replaceWith(fallback); } }, { once: true }));
     } catch (error) {
-      if (tok === dTok && dlg.open && selectedSection === sectionId) B.innerHTML = `<p class="msg">Couldn’t load ${esc(label.toLowerCase())} (${esc(error.message)}).</p>`;
+      if (tok !== dTok || !dlg.open || selectedSection !== sectionId) return;
+      if (kind === "overview") { const content = sportPanel(sectionId, label, sportLocalOverview(it)); loaded.set(sectionId, content); B.innerHTML = content; return; }
+      B.innerHTML = `<p class="msg">Couldn’t load ${esc(label.toLowerCase())} (${esc(error.message)}).</p>`;
     }
   };
   box.querySelectorAll(".sport-detail-nav button").forEach((button) => button.onclick = () => {
@@ -766,7 +800,7 @@ function renderDetail(it, d) {
 }
 
 /* ---------- Player ---------- */
-const pl = $("#player"), vid = $("#vid"); let frm = $("#frm"); const st = $("#status"), ld = $("#ld"), streamNotice = $("#streamNotice"), streamNoticeDetail = $("#streamNoticeDetail"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicFloat = $("#musicFloat"), musicFloatArt = $("#musicFloatArt"), musicFloatTitle = $("#musicFloatTitle");
+const pl = $("#player"), vid = $("#vid"); let frm = $("#frm"); const st = $("#status"), ld = $("#ld"), streamNotice = $("#streamNotice"), streamNoticeDetail = $("#streamNoticeDetail"), pb = $("#playBtn"), sportCentre = $("#sportCentre"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicFloat = $("#musicFloat"), musicFloatArt = $("#musicFloatArt"), musicFloatTitle = $("#musicFloatTitle");
 let stallT, stalls = 0, lastS, nextT, cur = null, timer = null, hls = null, recovering = false, fails = 0, lastSave = 0, ytPlayer = null, ytApiPromise = null;
 let musicRepeatMode = localStorage.getItem("anv:music-repeat") || "off";
 let musicAutoPlay = localStorage.getItem("anv:music-autoplay") === "1";
@@ -798,7 +832,7 @@ function openPlayer(it, o = {}) {
   streamNotice.hidden = !notStarted;
   streamNoticeDetail.textContent = [it.homeTeam && it.awayTeam ? `${it.homeTeam} vs ${it.awayTeam}` : "", sportWhen(it)].filter(Boolean).join(" · ") || "We’ll begin as soon as the live event starts.";
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
-  $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio";
+  $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio"; sportCentre.hidden = it.k !== "sport" || !!it.highlight;
   if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "Music video fallback · playback continues while you browse"; }
   pl.classList.toggle("music-mode", it.k === "audio"); pl.classList.remove("compact"); updateMusicFloat(); syncMediaSession(); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
 }
@@ -954,6 +988,7 @@ vid.addEventListener("ended", () => {
   CW.set(a);
 });
 pb.onclick = () => { pb.hidden = true; vid.play().catch(() => refresh()); };
+sportCentre.onclick = () => { if (!cur || cur.k !== "sport") return; const it = { ...cur }; pl.close(); openSportDetail(it); };
 $("#res").onchange = () => refresh();
 $("#next").onclick = () => { clearTimeout(nextT); if (!vid.ended) saveProg(); cur.ep++; cur.label = epLabel(cur.k, cur.se, cur.ep); $("#pMeta").textContent = [cur.label, sub(cur)].filter(Boolean).join(" · "); $("#next").hidden = !(cur.max && cur.ep < cur.max); refresh(store.get(pkey())); };
 $("#dl").onclick = async () => { try { const s = await api("/api/play", { k: cur.k, id: cur.id, resolution: $("#res").value, se: cur.se || "", ep: cur.ep || "", download: 1 }); location.href = s.url; } catch (e) { st.textContent = `Download failed (${e.message}).`; } };

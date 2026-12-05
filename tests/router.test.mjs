@@ -409,6 +409,26 @@ test("sports playback route selects live stream mode for live matches", async ()
   assert.equal((await r.json()).type, "hls");
   globalThis.fetch = original;
 });
+test("live sports playback reuses a briefly cached playlist instead of resolving it again", async () => {
+  const original = globalThis.fetch; const urls = [];
+  const ip = { headers: { "x-forwarded-for": "7.7.7.7" } };
+  globalThis.fetch = async (u) => { urls.push(String(u)); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
+  try {
+    const first = await (await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-warm&p=xcasper&live=1", ip))).json();
+    const afterFirst = urls.length;
+    const second = await (await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-warm&p=xcasper&live=1", ip))).json();
+    assert.equal(first.type, "hls");
+    assert.equal(second.url, first.url);
+    assert.equal(second.cached, true);
+    assert.equal(urls.length, afterFirst, "a repeat play must not call the provider or probe again");
+    // The cache is per match, and a retry after the URL failed must ask the provider again.
+    await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-cold&p=xcasper&live=1", ip));
+    assert.ok(urls.length > afterFirst, "another match still resolves from its provider");
+    const retried = urls.length;
+    await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-warm&p=xcasper&live=1&skip=xcasper", ip));
+    assert.ok(urls.length > retried, "a retry with skip must not reuse the cached URL");
+  } finally { globalThis.fetch = original; }
+});
 test("sports playback converts match timestamps to XCasper schedule dates", async () => {
   const original = globalThis.fetch; const urls = [];
   globalThis.fetch = async (u) => { urls.push(String(u)); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
