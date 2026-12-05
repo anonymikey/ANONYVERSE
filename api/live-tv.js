@@ -47,7 +47,15 @@ async function searchLive(query, regionCode = "KE") {
   return (body.items || []).filter((item) => item?.id?.videoId && item?.snippet?.liveBroadcastContent === "live");
 }
 
-const intlStation = (item) => INTL_STATIONS.find(([, pattern]) => pattern.test(`${item.snippet?.channelTitle || ""} ${item.snippet?.title || ""}`))?.[0] || "";
+// The international row stays English: regional feeds such as CNBC Arabia or euronews Persian are skipped.
+const LOCALIZED = /(arabia|العربية|فارسی|espanol|español|deutsch|francais|français|portugues|português|brasil|hindi|indonesia|turkce|türkçe|urdu|বাংলা)/i;
+const localizedChannel = (text) => LOCALIZED.test(text) || /[\u0590-\u08FF\u0900-\u0DFF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/.test(text);
+const intlStation = (item) => {
+  const text = `${item.snippet?.channelTitle || ""} ${item.snippet?.title || ""}`;
+  const key = INTL_STATIONS.find(([, pattern]) => pattern.test(text))?.[0];
+  if (!key) return "";
+  return localizedChannel(text) ? "localized" : key;
+};
 
 function asChannel(item, category = "", { international = false } = {}) {
   const snippet = item.snippet || {};
@@ -81,6 +89,7 @@ export async function GET(request) {
         continue;
       }
       const intl = intlStation(item);
+      if (intl === "localized") continue;
       if (intl) {
         if (!intlMap.has(intl)) intlMap.set(intl, asChannel(item, "International", { international: true }));
         continue;

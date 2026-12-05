@@ -77,6 +77,8 @@ test("Live TV lists international broadcasters separately from Kenyan stations",
     { id: { videoId: "bbc-world" }, snippet: { title: "BBC News live", channelTitle: "BBC News", liveBroadcastContent: "live", thumbnails: {} } },
     { id: { videoId: "cnn-intl" }, snippet: { title: "CNN live", channelTitle: "CNN International", liveBroadcastContent: "live", thumbnails: {} } },
     { id: { videoId: "sky-news" }, snippet: { title: "Sky News live", channelTitle: "Sky News", liveBroadcastContent: "live", thumbnails: {} } },
+    { id: { videoId: "euronews-fa" }, snippet: { title: "euronews live", channelTitle: "euronews (به زبان فارسی)", liveBroadcastContent: "live", thumbnails: {} } },
+    { id: { videoId: "cnbc-ar" }, snippet: { title: "CNBC Arabia live", channelTitle: "CNBC Arabia TV", liveBroadcastContent: "live", thumbnails: {} } },
   ];
   globalThis.fetch = async (url) => {
     const query = new URL(String(url)).searchParams.get("q") || "";
@@ -91,6 +93,9 @@ test("Live TV lists international broadcasters separately from Kenyan stations",
     assert.ok(data.international.every((item) => item.international === true && item.country === "" && item.media.includes("/embed/")));
     const internationalIds = new Set(data.international.map((item) => item.id));
     assert.ok(!data.categories.some((category) => category.items.some((item) => internationalIds.has(item.id))));
+    // Regional feeds are skipped entirely rather than shown as an English channel.
+    assert.ok(!data.international.some((item) => ["euronews-fa", "cnbc-ar"].includes(item.id)));
+    assert.ok(!data.categories.some((category) => category.items.some((item) => ["euronews-fa", "cnbc-ar"].includes(item.id))));
   } finally { globalThis.fetch = originalFetch; if (originalKey === undefined) delete process.env.YOUTUBE_API_KEY; else process.env.YOUTUBE_API_KEY = originalKey; }
 });
 
