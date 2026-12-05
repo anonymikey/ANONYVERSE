@@ -119,10 +119,11 @@ const art = (it, cls = "art") => {
   if (!it.poster) return ph();
   const i = new Image(); i.className = cls; i.loading = "lazy"; i.alt = ""; i.referrerPolicy = "no-referrer"; i.src = it.poster; i.onerror = () => i.replaceWith(ph()); return i;
 };
-const sportDate = (it) => { const n = Number(it?.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10); };
-const sportWhen = (it) => { const n = Number(it.startTime); if (!n) return ""; const d = new Date(n < 100000000000 ? n * 1000 : n); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+const sportDate = (it) => { const raw = it?.startTime, n = Number(raw); const d = raw && Number.isFinite(n) && n ? new Date(n < 100000000000 ? n * 1000 : n) : new Date(raw || ""); return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10); };
+const sportWhen = (it) => { const raw = it?.startTime, n = Number(raw); const d = raw && Number.isFinite(n) && n ? new Date(n < 100000000000 ? n * 1000 : n) : new Date(raw || ""); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
-const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, it.live ? "Live now" : it.status, sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
+const sportStatusLabel = (it) => { const status = String(it?.status || ""); if (it?.live || /live|in.?progress|ongoing|match.?ing/i.test(status)) return "LIVE NOW"; if (/not.?start|scheduled|upcoming/i.test(status)) return "UPCOMING"; if (/ended|finish|complete|full.?time|final/i.test(status)) return "FULL TIME"; return status ? status.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toUpperCase() : it?.score ? "FINAL" : "SCHEDULED"; };
+const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, sportStatusLabel(it), sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
 let sportsHighlightState = { items: [], autoplay: true, muted: true };
 const openSportHighlight = (it) => {
   const queue = sportsHighlightState.items.filter((item) => item.id !== it.id);
@@ -133,7 +134,7 @@ function card(it, onWL) {
   const c = document.createElement("div"); c.className = "card " + (isMedia(it) ? "p" : "l") + (it.k === "audio" ? " audio" : ""); c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", it.title);
   if (it.k === "sport" && it.highlight) { const a = document.createElement("div"); a.className = "sport-highlight-art"; a.innerHTML = `${it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>${ico("play", 24)}</span>`; c.append(a); }
   else if (it.k === "sport") { const a = document.createElement("div"); a.className = "sport-art"; a.innerHTML = `${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<span>VS</span>${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}`; c.append(a); } else c.append(art(it));
-  if (it.k === "sport") { const s = document.createElement("div"); s.className = "sport-score"; s.innerHTML = `<b>${esc(sportScore(it) || "VS")}</b><small>${esc(it.live ? "LIVE NOW" : it.status || (it.score ? "FINAL" : "Scheduled"))}</small>`; c.append(s); }
+  if (it.k === "sport") { const s = document.createElement("div"); s.className = "sport-score"; s.innerHTML = `<b>${esc(sportScore(it) || "VS")}</b><small>${esc(sportStatusLabel(it))}</small>`; c.append(s); }
   const pl = document.createElement("div"); pl.className = "play"; pl.innerHTML = `<span>${ico("play", 22)}</span>`; c.append(pl);
   if (it.k === "ch1" || it.k === "ch2" || it.live || (it.k === "sport" && /live|progress|ongoing|play/i.test(it.status))) { const l = document.createElement("span"); l.className = "live"; l.textContent = "LIVE"; c.append(l); }
   if (it.k === "audio") c.append(musicSaveBtn(it, () => onWL?.(c)), queueBtn(it));
@@ -540,21 +541,89 @@ function sportInfo(value) {
   walk(root);
   return pairs.length ? `<div class="sport-info-grid">${pairs.map(([k, v]) => `<div><small>${esc(sportLabel(k))}</small><b>${esc(sportScalar(v))}</b></div>`).join("")}</div>` : "";
 }
+function sportPlayerCards(value) {
+  const players = [], seen = new Set();
+  const imageOf = (item) => {
+    const image = item?.photo ?? item?.image ?? item?.picture ?? item?.avatar ?? item?.headshot ?? item?.playerPhoto ?? item?.playerImage ?? item?.profile;
+    return typeof image === "string" ? image : image?.url ?? image?.src ?? "";
+  };
+  const walk = (node, key = "", team = "", depth = 0) => {
+    if (!node || typeof node !== "object" || depth > 7) return;
+    if (Array.isArray(node)) { node.forEach((item) => walk(item, key, team, depth + 1)); return; }
+    const teamValue = typeof node.team === "string" ? node.team : "";
+    const teamName = node.team?.name || node.teamName || node.club?.name || (teamValue === "home" ? "Home team" : teamValue === "away" ? "Away team" : teamValue) || team;
+    const nested = node.player && typeof node.player === "object" ? { ...node.player, ...node } : node;
+    const rawName = nested.playerName ?? nested.lineupPlayer ?? nested.athleteName ?? nested.name ?? (typeof nested.player === "string" ? nested.player : "");
+    const name = typeof rawName === "object" ? rawName.name || rawName.fullName || "" : rawName;
+    const inPlayerList = /player|lineup|starter|substitute|bench|startxi/i.test(key);
+    if (inPlayerList && name) {
+      const label = String(name).trim(), keyName = label.toLowerCase();
+      if (label && !/coach/i.test(sportScalar(nested.type)) && !seen.has(keyName)) { seen.add(keyName); players.push({ name: label, team: teamName, position: sportScalar(nested.position ?? nested.role ?? nested.positionName ?? nested.lineupPosition), number: sportScalar(nested.number ?? nested.shirtNumber ?? nested.jerseyNumber ?? nested.lineupNumber), image: imageOf(nested) }); }
+    }
+    Object.entries(node).forEach(([childKey, child]) => walk(child, childKey, teamName, depth + 1));
+  };
+  walk(value);
+  if (!players.length) return "";
+  return `<div class="sport-player-grid">${players.slice(0, 40).map((player) => `<article class="sport-player-card">${player.image ? `<img src="${esc(player.image)}" alt="${esc(player.name)}" loading="lazy" referrerpolicy="no-referrer">` : `<i aria-hidden="true">${esc(player.name.slice(0, 1))}</i>`}<div><b>${esc(player.name)}</b><span>${esc([player.position, player.team].filter(Boolean).join(" · ") || "Squad")}</span></div>${player.number ? `<strong>${esc(player.number)}</strong>` : ""}</article>`).join("")}</div>`;
+}
+function sportOverviewView(value) {
+  const root = value?.data ?? value?.result ?? value;
+  if (!root || typeof root !== "object" || Array.isArray(root)) return "";
+  const label = (value) => typeof value === "object" ? value?.name || value?.title || value?.label || "" : sportScalar(value);
+  const facts = [
+    ["Competition", label(root.league) || label(root.leagueName)],
+    ["Round", label(root.matchRound) || label(root.round)],
+    ["Kickoff", label(root.kickoffUtc) || [label(root.matchDate), label(root.matchTime)].filter(Boolean).join(" · ")],
+    ["Venue", label(root.matchStadium) || label(root.stadium)],
+    ["Referee", label(root.matchReferee) || label(root.referee)],
+    ["Status", label(root.matchStatus) || label(root.status)],
+  ].filter(([, value]) => value);
+  if (!facts.length) return "";
+  const league = root.league || {};
+  const badge = league.logo || root.leagueLogo;
+  return `<div class="sport-overview">${badge ? `<img class="sport-overview-badge" src="${esc(badge)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<div class="sport-overview-grid">${facts.map(([name, value]) => `<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`).join("")}</div></div>`;
+}
+function sportH2HView(value) {
+  const root = value?.data ?? value?.result ?? value;
+  const matches = Array.isArray(root?.directMatches) ? root.directMatches : [];
+  if (!matches.length) return "";
+  const pick = (item, keys) => { for (const key of keys) { const value = item?.[key]; if (value != null && typeof value !== "object" && value !== "") return String(value); } return ""; };
+  return `<div class="sport-h2h-list">${matches.slice(0, 20).map((match) => {
+    const home = pick(match, ["match_hometeam_name", "homeTeamName", "homeName"]), away = pick(match, ["match_awayteam_name", "awayTeamName", "awayName"]);
+    const homeScore = pick(match, ["match_hometeam_score", "homeTeamScore", "homeScore"]), awayScore = pick(match, ["match_awayteam_score", "awayTeamScore", "awayScore"]);
+    const date = pick(match, ["match_date", "date", "kickoffUtc"]), league = pick(match, ["league_name", "leagueName"]);
+    const homeBadge = pick(match, ["team_home_badge", "homeBadge"]), awayBadge = pick(match, ["team_away_badge", "awayBadge"]);
+    return `<article class="sport-h2h-row"><small>${esc(date || league || "Previous meeting")}</small><div class="sport-h2h-teams">${homeBadge ? `<img src="${esc(homeBadge)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}<b>${esc(home || "Home")}</b><strong>${esc(homeScore || "–")} : ${esc(awayScore || "–")}</strong><b>${esc(away || "Away")}</b>${awayBadge ? `<img src="${esc(awayBadge)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div><span>${esc(league)}</span></article>`;
+  }).join("")}</div>`;
+}
+function sportUnavailable(root, kind) {
+  const noRows = Array.isArray(root) && !root.length;
+  if (kind === "stats" && (root?.hasStatistics === false || noRows)) return "Match statistics will appear once the game is underway.";
+  if (kind === "events" && noRows) return "Match events will appear here as they happen.";
+  if (kind === "lineup" && (root?.hasLineups === false || noRows)) return "Starting lineups and player photos are not available yet.";
+  if (kind === "h2h" && Array.isArray(root?.directMatches) && !root.directMatches.length) return "No previous meetings are available for these teams.";
+  return "";
+}
 function sportPayloadView(payload, kind) {
   if (!payload) return `<p class="msg">No live data was returned for this section.</p>`;
   const root = payload.data ?? payload.result ?? payload;
+  const unavailable = sportUnavailable(root, kind);
+  if (unavailable) return `<div class="sport-data-empty"><b>${esc(unavailable)}</b><span>Provided directly by Goal API when available.</span></div>`;
   const rows = sportRecords(root);
+  const overview = kind === "overview" ? sportOverviewView(root) : "";
+  const h2h = kind === "h2h" ? sportH2HView(root) : "";
+  const players = kind === "lineup" ? sportPlayerCards(root) : "";
   const table = sportTable(rows, kind);
-  return table || sportInfo(root) || `<p class="msg">No displayable details are available yet.</p>`;
+  return overview || h2h || players || table || sportInfo(root) || `<p class="msg">No displayable details are available yet.</p>`;
 }
 function sportSection(id, label, payload, kind) {
   if (!payload) return "";
-  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><span class="sport-panel-kicker">MATCH INTELLIGENCE</span><h4>${esc(label)}</h4></div>${sportPayloadView(payload, kind)}</article>`;
+  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><span class="sport-panel-kicker">GOAL API DATA</span><h4>${esc(label)}</h4></div>${sportPayloadView(payload, kind)}</article>`;
 }
 async function openSportDetail(it) {
   const tok = ++dTok, when = sportWhen(it), score = sportScore(it), league = it.sub || "Sports";
   const stage = it.round || it.timeDesc || (it.live ? "In progress" : "Match centre");
-  box.innerHTML = `<div class="sport-detail-head ${it.live ? "is-live" : ""}"><div class="sport-hero-glow"></div><div class="sport-crest home"><span class="sport-team-orbit">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : `<b>${esc((it.homeTeam || "H")[0])}</b>`}</span><b>${esc(it.homeTeam || "Home")}</b></div><div class="sport-scoreboard"><span class="tag ${it.live ? "live-tag" : ""}">${it.live ? `<i></i>` : ""}${esc(it.live ? "LIVE NOW" : it.status || "MATCH")}</span><strong>${esc(score || "VS")}</strong><small>${esc(league)}${when ? " · " + esc(when) : ""}</small><span class="sport-hero-line"><i></i><b>${esc(stage)}</b><i></i></span></div><div class="sport-crest away"><span class="sport-team-orbit">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : `<b>${esc((it.awayTeam || "A")[0])}</b>`}</span><b>${esc(it.awayTeam || "Away")}</b></div></div><div class="sport-workspace"><div class="sport-meta"><span><small>League</small><b>${esc(league)}</b></span><span><small>Sport</small><b>${esc(it.sportType || "Football")}</b></span><span><small>Kickoff</small><b>${esc(when || it.timeDesc || "Time unavailable")}</b></span><span><small>Stage</small><b>${esc(stage)}</b></span></div><div class="actions" id="sportActions"></div><nav class="sport-detail-nav" aria-label="Match details sections"><button class="is-active" data-to="sportOverview" aria-pressed="true">Overview</button><button data-to="sportStats" aria-pressed="false">Stats</button><button data-to="sportEvents">Events</button><button data-to="sportLineup">Lineups</button><button data-to="sportTable">Table</button><button data-to="sportH2H">Head to head</button><button data-to="sportCards">Cards</button><button data-to="sportSubs">Substitutions</button><button data-to="sportCommentary">Commentary</button><button data-to="sportScorers">Top scorers</button><button data-to="sportHighlights">Highlights</button><button data-to="sportNews">News</button></nav><div class="sport-panels" id="sportPanels"><div class="sport-loading"><i></i><i></i><i></i><span>Loading match intelligence…</span></div></div></div>`;
+  box.innerHTML = `<div class="sport-detail-head ${it.live ? "is-live" : ""}"><div class="sport-hero-glow"></div><div class="sport-crest home"><span class="sport-team-orbit">${it.homeArt ? `<img src="${esc(it.homeArt)}" alt="">` : `<b>${esc((it.homeTeam || "H")[0])}</b>`}</span><b>${esc(it.homeTeam || "Home")}</b></div><div class="sport-scoreboard"><span class="tag ${it.live ? "live-tag" : ""}">${it.live ? `<i></i>` : ""}${esc(sportStatusLabel(it))}</span><strong>${esc(score || "VS")}</strong><small>${esc(league)}${when ? " · " + esc(when) : ""}</small><span class="sport-hero-line"><i></i><b>${esc(stage)}</b><i></i></span></div><div class="sport-crest away"><span class="sport-team-orbit">${it.awayArt ? `<img src="${esc(it.awayArt)}" alt="">` : `<b>${esc((it.awayTeam || "A")[0])}</b>`}</span><b>${esc(it.awayTeam || "Away")}</b></div></div><div class="sport-workspace"><div class="sport-meta"><span><small>League</small><b>${esc(league)}</b></span><span><small>Sport</small><b>${esc(it.sportType || "Football")}</b></span><span><small>Kickoff</small><b>${esc(when || it.timeDesc || "Time unavailable")}</b></span><span><small>Stage</small><b>${esc(stage)}</b></span></div><div class="actions" id="sportActions"></div><nav class="sport-detail-nav" aria-label="Match details sections"><button class="is-active" data-to="sportOverview" aria-pressed="true">Overview</button><button data-to="sportStats" aria-pressed="false">Stats</button><button data-to="sportEvents">Events</button><button data-to="sportLineup">Lineups</button><button data-to="sportTable">Table</button><button data-to="sportH2H">Head to head</button><button data-to="sportCards">Cards</button><button data-to="sportSubs">Substitutions</button><button data-to="sportCommentary">Commentary</button><button data-to="sportScorers">Top scorers</button><button data-to="sportHighlights">Highlights</button><button data-to="sportNews">News</button></nav><div class="sport-panels" id="sportPanels"><div class="sport-loading"><i></i><i></i><i></i><span>Loading match intelligence…</span></div></div></div>`;
   showD(dlg); const A = $("#sportActions"), B = $("#sportPanels");
   const play = document.createElement("button"); play.className = "btn red"; play.innerHTML = ico("play", 18) + (it.live ? " Watch live" : " Open stream"); play.disabled = !it.id || (!it.media && !it.live); play.onclick = () => { dlg.close(); openPlayer(it); };
   const share = document.createElement("button"); share.className = "btn ghost"; share.innerHTML = ico("share", 18) + " Share"; share.onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast("Match link copied"); } catch { toast("Copy is unavailable"); } };
@@ -584,16 +653,17 @@ async function openSportDetail(it) {
     if (!id && op !== "sports-news") { B.innerHTML = `<p class="msg">This match does not include the league or team ID needed for ${esc(label.toLowerCase())}.</p>`; return; }
     B.innerHTML = `<div class="sport-loading"><i></i><i></i><i></i><span>Loading ${esc(label.toLowerCase())}…</span></div>`;
     try {
-      const result = await api("/api/sports-detail", { op, id, p: it.p || "", sportType: it.sportType || "football", date: sportDate(it), page: 1, team1Id: it.homeTeamId || "", team2Id: it.awayTeamId || "", q: `${it.homeTeam || ""} ${it.awayTeam || ""} ${league}` });
+      const result = await api("/api/sports-detail", { op, id, p: "goalapi", source: it.p || "", home: it.homeTeam || "", away: it.awayTeam || "", sportType: it.sportType || "football", date: sportDate(it), page: 1, team1Id: it.homeTeamId || "", team2Id: it.awayTeamId || "", q: `${it.homeTeam || ""} ${it.awayTeam || ""} ${league}` });
       if (tok !== dTok || !dlg.open || selectedSection !== sectionId) return;
       const content = sportSection(sectionId, label, result.data, kind);
       loaded.set(sectionId, content); B.innerHTML = content;
+      B.querySelectorAll(".sport-player-card img, .sport-h2h-row img, .sport-overview-badge").forEach((image) => image.addEventListener("error", () => { if (image.classList.contains("sport-overview-badge") || image.closest(".sport-h2h-row")) image.remove(); else { const fallback = document.createElement("i"); fallback.setAttribute("aria-hidden", "true"); fallback.textContent = image.alt.slice(0, 1) || "?"; image.replaceWith(fallback); } }, { once: true }));
     } catch (error) {
       if (tok === dTok && dlg.open && selectedSection === sectionId) B.innerHTML = `<p class="msg">Couldn’t load ${esc(label.toLowerCase())} (${esc(error.message)}).</p>`;
     }
   };
   box.querySelectorAll(".sport-detail-nav button").forEach((button) => button.onclick = () => {
-    box.querySelectorAll(".sport-detail-nav button").forEach((item) => item.classList.toggle("is-active", item === button));
+    box.querySelectorAll(".sport-detail-nav button").forEach((item) => { const active = item === button; item.classList.toggle("is-active", active); item.setAttribute("aria-pressed", String(active)); });
     selectedSection = button.dataset.to;
     loadSection(selectedSection);
   });

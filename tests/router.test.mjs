@@ -53,6 +53,50 @@ test("sports detail route allows page-only news and league standings IDs", async
   assert.equal((await news.json()).provider, undefined);
   assert.equal((await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=not-a-sport"))).status, 400);
 });
+test("match detail resolves an XCasper fixture to the matching Goal API fixture", async () => {
+  const originalFetch = globalThis.fetch, originalKey = process.env.GOAL_API_KEY, urls = [];
+  process.env.GOAL_API_KEY = "test-goal-key";
+  globalThis.fetch = async (url) => {
+    const value = String(url); urls.push(value);
+    if (value.includes("/fixtures?from=")) return Response.json({ success: true, data: [{ id: "goal-fixture-42", homeTeam: { id: "goal-home-7", name: "Home FC" }, awayTeam: { id: "goal-away-9", name: "Away" } }] });
+    if (value.includes("/fixtures/goal-fixture-42/statistics")) return Response.json({ success: true, data: { statistics: [{ type: "Shots", home: 8, away: 5 }] } });
+    return new Response("{}", { status: 404 });
+  };
+  try {
+    const response = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-match-stats&id=xcasper-id&date=2026-12-05&home=Home&away=Away&source=xcasper"));
+    const body = await response.json();
+    assert.equal(response.status, 200); assert.equal(body.source, "goalapi");
+    assert.ok(urls.some((url) => url.includes("/fixtures?from=2026-12-05&to=2026-12-05")));
+    assert.ok(urls.some((url) => url.includes("/fixtures/goal-fixture-42/statistics")));
+    assert.equal(body.data.data.statistics[0].type, "Shots");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GOAL_API_KEY; else process.env.GOAL_API_KEY = originalKey;
+  }
+});
+test("match detail resolves teams through Goal API when the date feed omits the fixture", async () => {
+  const originalFetch = globalThis.fetch, originalKey = process.env.GOAL_API_KEY, urls = [];
+  process.env.GOAL_API_KEY = "test-goal-key";
+  globalThis.fetch = async (url) => {
+    const value = String(url); urls.push(value);
+    if (value.includes("/fixtures?from=")) return Response.json({ success: true, data: [] });
+    if (value.includes("/teams?search=Home")) return Response.json({ success: true, data: [{ id: "goal-home-1", name: "Home" }] });
+    if (value.includes("/teams/goal-home-1/upcoming")) return Response.json({ success: true, data: [{ id: "goal-fixture-88", homeTeam: { id: "goal-home-1", name: "Home" }, awayTeam: { id: "goal-away-2", name: "Away" } }] });
+    if (value.includes("/h2h/goal-home-1/goal-away-2")) return Response.json({ success: true, data: { directMatches: [] } });
+    return new Response("{}", { status: 404 });
+  };
+  try {
+    const response = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-match-head2head&id=xcasper-id&date=2026-12-06&home=Home&away=Away&source=xcasper"));
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify({ body, urls })); assert.equal(body.source, "goalapi");
+    assert.ok(urls.some((url) => url.includes("/teams?search=Home")));
+    assert.ok(urls.some((url) => url.includes("/teams/goal-home-1/upcoming")));
+    assert.ok(urls.some((url) => url.includes("/h2h/goal-home-1/goal-away-2")));
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GOAL_API_KEY; else process.env.GOAL_API_KEY = originalKey;
+  }
+});
 test("sports normalizer preserves match metadata from common provider fields", () => {
   const it = normSport({
     id: "m2", homeTeamName: "Gor Mahia", awayTeamName: "AFC Leopards", leagueName: "FKF Premier League",
