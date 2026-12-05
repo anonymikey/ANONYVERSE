@@ -174,7 +174,9 @@ const ytFreshMs = () => {
   const configured = Number(process.env.ANV_YT_CACHE_MS);
   return Number.isFinite(configured) && process.env.ANV_YT_CACHE_MS !== undefined && process.env.ANV_YT_CACHE_MS !== "" ? Math.max(0, configured) : 5 * 60 * 1000;
 };
-const ytDay = () => new Date().toISOString().slice(0, 10);
+// Google resets the YouTube quota at midnight Pacific, so the budget day follows Pacific time too.
+const ytDay = () => new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+export const youtubeQuotaDay = ytDay;
 const ytBlockedKey = () => `anv:yt:blocked:${ytDay()}`;
 const YT_COOL_KEY = "anv:yt:cool";
 const hashKey = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };

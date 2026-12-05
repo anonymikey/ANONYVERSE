@@ -103,6 +103,7 @@ export async function GET(request) {
   if (!youtubeKey()) return json({ error: "YouTube Data API is not configured for this environment." }, 503);
   try {
     const settled = await Promise.allSettled([searchLive(LIVE_QUERY, "KE"), searchLive(INTL_QUERY, "")]);
+    const complete = settled.every((outcome) => outcome.status === "fulfilled");
     const results = settled.flatMap((outcome) => (outcome.status === "fulfilled" ? outcome.value : []));
     if (!results.length) throw settled[0].reason || new HttpError(502, "Live TV is temporarily unavailable. Please try again shortly.");
     const stationMap = new Map();
@@ -131,8 +132,20 @@ export async function GET(request) {
       items: [...new Map(categoryMap.get(category.id).map((item) => [item.id, item])).values()].slice(0, 18),
     })).filter((category) => category.items.length);
     const result = { stations, international, categories, updatedAt: new Date().toISOString() };
-    await writeCache(result);
-    return json(result, 200, "public, s-maxage=90, stale-while-revalidate=180");
+    if (complete) {
+      await writeCache(result);
+      return json(result, 200, "public, s-maxage=90, stale-while-revalidate=180");
+    }
+    // One of the two searches failed: never cache a half answer, and keep the rows we already had.
+    if (cached?.value) {
+      return json({
+        ...cached.value, updatedAt: result.updatedAt,
+        stations: result.stations.length ? result.stations : cached.value.stations || [],
+        international: result.international.length ? result.international : cached.value.international || [],
+        categories: result.categories.length ? result.categories : cached.value.categories || [],
+      }, 200, "public, s-maxage=60, stale-while-revalidate=180");
+    }
+    return json(result, 200, "public, s-maxage=30, stale-while-revalidate=120");
   } catch (error) {
     // Keep showing the last good line-up rather than an error card while Google throttles us.
     if (cached?.value) return json(cached.value, 200, "public, s-maxage=30, stale-while-revalidate=180");
