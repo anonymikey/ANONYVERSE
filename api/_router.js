@@ -13,7 +13,9 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   let list;
   if (d.mode === "manual") list = eligible.filter((p) => p.id === d.manual);
   else { list = d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean); eligible.forEach((p) => !list.includes(p) && list.push(p)); }
-  if (domain === "sports" && d.mode === "manual") {
+  if (domain === "sports" && ["sports-live", "sports-today"].includes(op)) {
+    list = eligible.filter((provider) => provider.id === "xcasper");
+  } else if (domain === "sports" && d.mode === "manual") {
     const preferred = [...eligible.filter((p) => p.id === "goalapi"), ...list, ...d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean), ...eligible];
     list = [...new Map(preferred.map((provider) => [provider.id, provider])).values()];
   }
@@ -25,7 +27,10 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   if (d.mode === "auto" && prefer) { const i = list.findIndex((p) => p.id === prefer); if (i > 0) list.unshift(...list.splice(i, 1)); }
   const keep = list.filter((p) => !skip.includes(p.id)); if (keep.length) list = keep;
   list = [...list.filter((p) => !isOpen(p.id)), ...list.filter((p) => isOpen(p.id))];
-  if (!list.length) throw new HttpError(503, `No stream source is enabled for ${domain}. Check the admin panel.`);
+  if (!list.length) {
+    if (domain === "sports" && ["sports-live", "sports-today"].includes(op)) throw new HttpError(503, "Live and upcoming sports data is temporarily unavailable.");
+    throw new HttpError(503, `No stream source is enabled for ${domain}. Check the admin panel.`);
+  }
   const cmds = [], tried = [], day = new Date().toISOString().slice(0, 10);
   const track = (p, o, ok, ms, err, st) => {
     const c = (breaker[p.id] ||= { fails: 0, until: 0 });
@@ -55,7 +60,7 @@ export async function runList(request, domain, op, vars, { prefer, skip, accept 
     if (S.mode === "merge") {
       const rs = await Promise.allSettled(S.list.map((p) => S.call(p, op, vars).then((data) => ({ p, data }))));
       const ok = rs.filter((r) => r.status === "fulfilled").map((r) => r.value);
-      if (!ok.length) throw new HttpError(502, summary(S.tried));
+      if (!ok.length) throw new HttpError(502, ["sports-live", "sports-today"].includes(op) ? "Live and upcoming sports data is temporarily unavailable." : summary(S.tried));
       return { results: ok, tried: S.tried };
     }
     for (const p of S.list) {

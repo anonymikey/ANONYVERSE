@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; delete process.env.GOAL_API_KEY;
 globalThis.fetch = async (u) => {
   u = String(u);
+  if (u.includes("movieapi.xcasper.space/api/live/schedule")) return Response.json({ success: true, data: { matchList: [{ id: "x-upcoming", team1: { name: "Home" }, team2: { name: "Away" }, status: "NotStarted" }] } });
+  if (u.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "x-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
   if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
   if (u.includes("framex") && u.includes("movies/trending")) return new Response('{"error":"This API key is not allowed for this domain"}', { status: 403 });
   if (u.includes("backup.example") && u.includes("/live")) return new Response(JSON.stringify({ matches: [{ id: "m1", homeTeam: { name: "AAA" }, awayTeam: { name: "BBB" }, status: "live", stream: "https://x/y.m3u8" }] }), { status: 200 });
@@ -20,25 +22,35 @@ const { GET: browse } = await import("../api/browse.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
-const { normSport, normAudio, normTitle, pickSportList } = await import("../api/_lib.js");
+const { normSport, normAudio, normTitle, pickSportList, fail, HttpError } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE } = await import("../api/_providers.js");
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
 
-test("empty provider result fails over to the next provider", async () => {
-  const r = await (await get("s=sports-live")).json();
-  assert.equal(r.provider, undefined); assert.equal(r.providers, undefined); assert.equal(r.items[0].title, "AAA vs BBB"); assert.equal(r.items[0].p, "backup");
+test("live and upcoming sports use only XCasper", async () => {
+  const live = await (await get("s=sports-live")).json();
+  const upcoming = await (await get("s=sports-today")).json();
+  assert.equal(live.items[0].title, "Home vs Away"); assert.equal(live.items[0].p, "xcasper");
+  assert.equal(upcoming.items[0].title, "Home vs Away"); assert.equal(upcoming.items[0].p, "xcasper");
+  assert.equal(live.provider, undefined); assert.equal(upcoming.provider, undefined);
 });
 test("a 403 from the first provider fails over", async () => {
   const r = await (await get("s=trending")).json();
   assert.equal(r.provider, undefined); assert.equal(r.providers, undefined); assert.equal(r.items[0].title, "Backup Movie");
+});
+test("public provider errors do not expose source names or environment variables", async () => {
+  const response = await fail(new HttpError(500, "framex: environment variable FRAMEX_API_KEY is not set"));
+  const body = await response.json();
+  assert.equal(body.error, "Content is temporarily unavailable. Please try again shortly.");
+  assert.doesNotMatch(JSON.stringify(body), /framex|FRAMEX_API_KEY/i);
 });
 test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
 test("sports detail route allows page-only news and league standings IDs", async () => {
   const news = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-news&page=1"));
   const table = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-league-standings&id=league-1"));
   assert.notEqual(news.status, 400); assert.notEqual(table.status, 400);
+  assert.equal((await news.json()).provider, undefined);
   assert.equal((await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=not-a-sport"))).status, 400);
 });
 test("sports normalizer preserves match metadata from common provider fields", () => {
