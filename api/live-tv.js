@@ -1,8 +1,22 @@
 import { json, HttpError } from "./_lib.js";
+import { kv } from "./_store.js";
+import { youtubeCooling, youtubeQuotaExhausted, blockYoutubeQuotaForToday, reserveYoutubeUnits } from "./_providers.js";
 
-const CACHE_MS = 3 * 60 * 1000;
+// Two searches cost 200 of the 10,000 daily units. A 3 minute per-instance cache burned through the
+// quota in about two hours; this shared 30 minute window keeps a busy day inside budget, and the unit
+// guard in _providers.js stops the last few searches before YouTube starts refusing them.
+const CACHE_MS = 30 * 60 * 1000;
 const youtubeKey = () => (process.env.YOUTUBE_API_KEY || "").trim().replace(/^['"]|['"]$/g, "");
-const cache = globalThis.__anvLiveTvCache ||= { value: null, expires: 0 };
+// Shared across instances, so a cold lambda does not buy the same two searches again.
+const CACHE_KEY = "anv:livetv:v2";
+const readCache = async () => { try { const [raw] = await kv([["GET", CACHE_KEY]]); return raw ? JSON.parse(raw) : null; } catch { return null; } };
+// Kept for an hour so a failed refresh still has something to show; `expires` decides freshness.
+const writeCache = (value) => kv([["SET", CACHE_KEY, JSON.stringify({ value, expires: Date.now() + CACHE_MS }), "EX", 3600]]);
+const unavailable = (status, message = "Live TV is temporarily unavailable. Please try again shortly.") => {
+  const response = json({ error: message }, status, "no-store");
+  if ([429, 500, 502, 503, 504].includes(status)) response.headers.set("Retry-After", "60");
+  return response;
+};
 const LIVE_QUERY = '"NTV Kenya live" | "K24 TV live" | "Citizen TV Kenya live" | "KTN News Kenya live" | "TV47 Kenya live" | "KBC Kenya live" | "Kameme TV live" | "Inooro TV live" | "Kenya news live" | "Kenya sports live" | "Kenya gospel live" | "Kenya music live"';
 const INTL_QUERY = '"BBC News live" | "CNN live" | "Sky News live" | "Al Jazeera English live" | "DW News live" | "France 24 English live" | "Bloomberg Television live" | "Euronews live" | "ABC News live" | "NBC News live" | "CBS News live" | "Reuters live" | "CNBC live" | "NHK World live" | "Channel NewsAsia live" | "TRT World live" | "Africanews live" | "SABC News live"';
 const CATEGORIES = [
@@ -37,14 +51,26 @@ function stationName(item) {
 async function searchLive(query, regionCode = "KE") {
   const key = youtubeKey();
   if (!key) throw new HttpError(503, "YouTube Data API is not configured for this environment.");
+  if (await youtubeQuotaExhausted()) throw new HttpError(503, "Live TV is temporarily unavailable. Please try again shortly.");
+  if (await youtubeCooling()) throw new HttpError(503, "Live TV is temporarily unavailable. Please try again shortly.");
+  await reserveYoutubeUnits(100);
   const url = new URL("https://www.googleapis.com/youtube/v3/search");
   const params = { part: "snippet", type: "video", eventType: "live", videoEmbeddable: "true", maxResults: "50", order: "relevance", q: query, key };
   if (regionCode) params.regionCode = regionCode;
   url.search = new URLSearchParams(params);
-  const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
-  if (!response.ok) throw new HttpError(response.status, "Live TV is temporarily unavailable. Please try again shortly.");
-  const body = await response.json();
-  return (body.items || []).filter((item) => item?.id?.videoId && item?.snippet?.liveBroadcastContent === "live");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+    if (response.ok) {
+      const body = await response.json();
+      return (body.items || []).filter((item) => item?.id?.videoId && item?.snippet?.liveBroadcastContent === "live");
+    }
+    const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+    if (response.status === 403 && /quota|dailyLimit|rateLimit|limit exceeded/i.test(detail)) await blockYoutubeQuotaForToday();
+    else if (response.status === 429) await youtubeCooling(30); // Google is throttling: back off, the cache covers us
+    if (attempt === 0 && (response.status === 429 || response.status >= 500)) { await new Promise((resolve) => setTimeout(resolve, 250)); continue; }
+    throw new HttpError(response.status, "Live TV is temporarily unavailable. Please try again shortly.");
+  }
+  throw new HttpError(502, "Live TV is temporarily unavailable. Please try again shortly.");
 }
 
 // The international row stays English: regional feeds such as CNBC Arabia or euronews Persian are skipped.
@@ -71,9 +97,9 @@ function asChannel(item, category = "", { international = false } = {}) {
 }
 
 export async function GET(request) {
-  if (cache.value && cache.expires > Date.now() && new URL(request.url).searchParams.get("refresh") !== "1") {
-    return json(cache.value, 200, "public, s-maxage=90, stale-while-revalidate=180");
-  }
+  const forced = new URL(request.url).searchParams.get("refresh") === "1";
+  const cached = await readCache();
+  if (!forced && cached?.value && cached.expires > Date.now()) return json(cached.value, 200, "public, s-maxage=90, stale-while-revalidate=180");
   if (!youtubeKey()) return json({ error: "YouTube Data API is not configured for this environment." }, 503);
   try {
     const settled = await Promise.allSettled([searchLive(LIVE_QUERY, "KE"), searchLive(INTL_QUERY, "")]);
@@ -105,12 +131,12 @@ export async function GET(request) {
       items: [...new Map(categoryMap.get(category.id).map((item) => [item.id, item])).values()].slice(0, 18),
     })).filter((category) => category.items.length);
     const result = { stations, international, categories, updatedAt: new Date().toISOString() };
-    cache.value = result;
-    cache.expires = Date.now() + CACHE_MS;
+    await writeCache(result);
     return json(result, 200, "public, s-maxage=90, stale-while-revalidate=180");
   } catch (error) {
-    if (cache.value) return json(cache.value, 200, "public, s-maxage=30, stale-while-revalidate=180");
+    // Keep showing the last good line-up rather than an error card while Google throttles us.
+    if (cached?.value) return json(cached.value, 200, "public, s-maxage=30, stale-while-revalidate=180");
     const status = error.status || 502;
-    return json({ error: status >= 500 || [401, 403, 429].includes(status) ? "Live TV is temporarily unavailable. Please try again shortly." : error.message }, status);
+    return status >= 500 || [401, 403, 429].includes(status) ? unavailable(status) : json({ error: error.message }, status);
   }
 }

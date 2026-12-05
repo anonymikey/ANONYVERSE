@@ -164,6 +164,65 @@ async function blockGoalApiForToday() {
   await kv([["SET", goalBlockedKey(), "1"], ["EXPIRE", goalBlockedKey(), 172800]]);
 }
 
+/* ---- YouTube Data API ----
+   A search costs 100 quota units, Google answers with 429/5xx when it is under pressure, and the
+   daily quota is 10,000. So: identical lookups are cached in Redis, a short cooldown absorbs bursts,
+   an explicit quota rejection stops calls for the rest of the UTC day, and a stale result is always
+   preferred to a failed request. */
+const YT_STALE_MS = 60 * 60 * 1000;
+const ytFreshMs = () => {
+  const configured = Number(process.env.ANV_YT_CACHE_MS);
+  return Number.isFinite(configured) && process.env.ANV_YT_CACHE_MS !== undefined && process.env.ANV_YT_CACHE_MS !== "" ? Math.max(0, configured) : 5 * 60 * 1000;
+};
+const ytDay = () => new Date().toISOString().slice(0, 10);
+const ytBlockedKey = () => `anv:yt:blocked:${ytDay()}`;
+const YT_COOL_KEY = "anv:yt:cool";
+const hashKey = (text) => { let h = 2166136261; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+export const youtubeCacheKey = (url, op = "") => {
+  const u = new URL(url);
+  u.searchParams.delete("key");
+  const query = [...u.searchParams.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join("&");
+  return `anv:yt:c:${hashKey(`${op}|${u.pathname}?${query}`)}`;
+};
+export async function youtubeQuotaExhausted() {
+  const [blocked] = await kv([["GET", ytBlockedKey()]]);
+  return blocked === "1";
+}
+export async function blockYoutubeQuotaForToday() {
+  await kv([["SET", ytBlockedKey(), "1"], ["EXPIRE", ytBlockedKey(), 172800]]);
+}
+export async function youtubeCooling(seconds) {
+  if (seconds) { await kv([["SET", YT_COOL_KEY, "1"], ["EXPIRE", YT_COOL_KEY, seconds]]); return true; }
+  const [value] = await kv([["GET", YT_COOL_KEY]]);
+  return value === "1";
+}
+export async function cachedYoutubeLookup(key) {
+  const [raw] = await kv([["GET", key]]);
+  if (!raw) return null;
+  try { const entry = JSON.parse(raw); return entry?.data && Date.now() - Number(entry.at || 0) < YT_STALE_MS ? entry : null; } catch { return null; }
+}
+export async function storeYoutubeLookup(key, data) {
+  await kv([["SET", key, JSON.stringify({ at: Date.now(), data }), "EX", Math.round(YT_STALE_MS / 1000)]]);
+}
+const youtubeQuotaError = (detail) => /quota|dailyLimit|rateLimit|limit exceeded/i.test(detail || "");
+// One search costs 100 units and the default daily quota is 10,000, so spend against a budget we can see.
+const ytUsageKey = () => `anv:yt:usage:${ytDay()}`;
+const ytBudget = () => {
+  const configured = Number(process.env.YOUTUBE_DAILY_UNITS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 9000;
+};
+export async function reserveYoutubeUnits(units = 100) {
+  const [used] = await kv([["HINCRBY", ytUsageKey(), "units", units], ["EXPIRE", ytUsageKey(), 172800]]);
+  if (Number(used) > ytBudget()) {
+    await blockYoutubeQuotaForToday();
+    throw new HttpError(503, "youtube: daily quota budget reached");
+  }
+}
+export async function youtubeUnitsUsed() {
+  const [flat] = await kv([["HGETALL", ytUsageKey()]]);
+  return Number(flat?.[1] || 0);
+}
+
 export async function callProvider(p, op, vars, request, timeout = 9000, raw = false) {
   const tpl = raw ? op : p.ops?.[op];
   if (!tpl) throw new HttpError(501, `${p.id}: "${op}" is not mapped`);
@@ -178,11 +237,22 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   }
   if (p.origin) { const site = process.env.SITE_URL || (request ? new URL(request.url).origin : ""); if (site) { headers.Origin = site.replace(/\/$/, ""); headers.Referer = headers.Origin + "/"; } }
   if (p.id === "goalapi") await reserveGoalApiRequest();
+  let ytKey = "", ytCached = null;
+  if (p.id === "youtube") {
+    if (await youtubeQuotaExhausted()) throw new HttpError(503, "youtube: daily quota is exhausted");
+    ytKey = youtubeCacheKey(url, op);
+    ytCached = await cachedYoutubeLookup(ytKey);
+    if (ytCached && Date.now() - Number(ytCached.at) < ytFreshMs()) return ytCached.data;
+    if (await youtubeCooling()) { if (ytCached) return ytCached.data; throw new HttpError(503, "youtube: cooling down after rate limiting"); }
+  }
+  const transient = (st) => st === 429 || (st >= 500 && st <= 504);
   let res;
   for (let attempt = 0; attempt < (p.id === "youtube" ? 2 : 1); attempt++) {
     try {
+      if (p.id === "youtube") await reserveYoutubeUnits(100); // only a real network call spends quota
       res = await fetch(url, { headers, signal: AbortSignal.timeout(timeout), cache: "no-store", redirect: "follow" });
-      if (!(p.id === "youtube" && res.status >= 500 && res.status <= 504 && attempt === 0)) break;
+      if (!(p.id === "youtube" && attempt === 0 && transient(res.status))) break;
+      if (p.id === "youtube") await new Promise((resolve) => setTimeout(resolve, 250));
     } catch (error) {
       if (p.id !== "youtube" || attempt > 0) throw error;
     }
@@ -191,6 +261,11 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   if (!res.ok) {
     const d = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160);
     if (p.id === "goalapi" && res.status === 429 && /quota|allowance|limit exceeded/i.test(d)) await blockGoalApiForToday();
+    if (p.id === "youtube") {
+      if (res.status === 403 && youtubeQuotaError(d)) await blockYoutubeQuotaForToday();
+      else if (res.status === 429) await youtubeCooling(60);
+      if (ytCached) return ytCached.data; // a slightly old result beats a broken tab
+    }
     throw new HttpError(res.status, `${p.id} ${res.status}${d ? ": " + d : ""}`);
   }
   if (raw) return { status: res.status };
@@ -198,6 +273,7 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   if (["sports-stream", "sports-live-stream"].includes(op) && /^\s*#EXTM3U/i.test(body)) return { url: url.toString(), type: "hls" };
   let data; try { data = JSON.parse(body); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
   if (p.check && data?.[p.check] !== true) throw new HttpError(502, "The upstream returned an unsuccessful response");
+  if (ytKey) await storeYoutubeLookup(ytKey, data);
   return data;
 }
 export const safeUrl = (p, op, vars) => { const rel = fill(p.ops?.[op] || "", vars || {}); return rel ? p.base.replace(/\/$/, "") + rel : ""; };

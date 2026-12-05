@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; delete process.env.GOAL_API_KEY;
+process.env.ANV_YT_CACHE_MS = "0"; // each mocked test gets its own fetch; the cache test opts back in
 globalThis.fetch = async (u) => {
   u = String(u);
   if (u.includes("movieapi.xcasper.space/api/live/schedule")) return Response.json({ success: true, data: { matchList: [{ id: "x-upcoming", team1: { name: "Home" }, team2: { name: "Away" }, status: "NotStarted" }] } });
@@ -24,7 +25,8 @@ const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, normTitle, pickSportList, fail, HttpError } = await import("../api/_lib.js");
-const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE } = await import("../api/_providers.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE, youtubeQuotaExhausted, blockYoutubeQuotaForToday, youtubeUnitsUsed } = await import("../api/_providers.js");
+const clearYoutubeGuards = async () => kv([["DEL", "anv:yt:cool"], ["DEL", `anv:yt:blocked:${new Date().toISOString().slice(0, 10)}`]]);
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
@@ -466,6 +468,81 @@ test("YouTube search retries a transient upstream 502 once", async () => {
   await callProvider(YOUTUBE, "sports-youtube-highlights", { q: "Arsenal highlights" }, new Request("https://anonymiketech.com"));
   globalThis.fetch = old;
   assert.equal(calls, 2);
+});
+
+test("the same YouTube search is bought once and then served from cache", async () => {
+  process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const day = new Date().toISOString().slice(0, 10);
+  const old = globalThis.fetch; let calls = 0;
+  process.env.ANV_YT_CACHE_MS = "300000";
+  await kv([["DEL", `anv:yt:usage:${day}`]]);
+  const item = { id: { videoId: "cache-probe" }, snippet: { title: "Cache probe highlights", channelTitle: "Premier League", publishedAt: new Date().toISOString(), thumbnails: { default: { url: "https://img.youtube.com/vi/cache-probe/default.jpg" } } } };
+  globalThis.fetch = async () => { calls++; return Response.json({ items: [item] }); };
+  try {
+    const first = await (await get("s=sports-youtube-highlights&q=cache-probe")).json();
+    const second = await (await get("s=sports-youtube-highlights&q=cache-probe")).json();
+    assert.equal(calls, 1);
+    assert.deepEqual(first.items.map((x) => x.id), ["cache-probe"]);
+    assert.deepEqual(second.items.map((x) => x.id), ["cache-probe"]);
+    // A cache hit must not be charged to the daily budget: only the one real search costs 100 units.
+    assert.equal(await youtubeUnitsUsed(), 100);
+  } finally { globalThis.fetch = old; process.env.ANV_YT_CACHE_MS = "0"; await kv([["DEL", `anv:yt:usage:${day}`]]); }
+});
+
+test("a YouTube quota rejection stops further searches for the rest of the day", async () => {
+  process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const old = globalThis.fetch; let calls = 0;
+  await clearYoutubeGuards();
+  globalThis.fetch = async () => { calls++; return Response.json({ error: { errors: [{ reason: "quotaExceeded" }], message: "The request cannot be completed because you have exceeded your quota." } }, { status: 403 }); };
+  try {
+    const rejected = await get("s=sports-youtube-highlights&q=quota-probe");
+    assert.equal(calls, 1);
+    assert.ok([502, 503].includes(rejected.status));
+    assert.equal(await youtubeQuotaExhausted(), true);
+    const skipped = await get("s=sports-youtube-highlights&q=quota-probe-2");
+    assert.equal(calls, 1); // the guard answered, YouTube was not called again
+    assert.ok([502, 503].includes(skipped.status));
+  } finally { globalThis.fetch = old; await clearYoutubeGuards(); }
+});
+
+test("YouTube stops spending once the daily unit budget is reached", async () => {
+  process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  process.env.YOUTUBE_DAILY_UNITS = "100";
+  const day = new Date().toISOString().slice(0, 10);
+  const old = globalThis.fetch; let calls = 0;
+  await clearYoutubeGuards();
+  await kv([["DEL", `anv:yt:usage:${day}`]]);
+  globalThis.fetch = async () => { calls++; return Response.json({ items: [] }); };
+  try {
+    await callProvider(YOUTUBE, "sports-youtube-highlights", { q: "budget-probe-1" }, new Request("https://anonymiketech.com"));
+    assert.equal(calls, 1);
+    assert.equal(await youtubeUnitsUsed(), 100);
+    await assert.rejects(() => callProvider(YOUTUBE, "sports-youtube-highlights", { q: "budget-probe-2" }, new Request("https://anonymiketech.com")), /quota budget/);
+    assert.equal(calls, 1); // budget guard answered before any upstream call
+    assert.equal(await youtubeQuotaExhausted(), true);
+  } finally {
+    globalThis.fetch = old;
+    delete process.env.YOUTUBE_DAILY_UNITS;
+    await kv([["DEL", `anv:yt:usage:${day}`]]);
+    await clearYoutubeGuards();
+  }
+});
+
+test("Live TV serves its last good line-up while YouTube throttles", async () => {
+  const originalKey = process.env.YOUTUBE_API_KEY;
+  process.env.YOUTUBE_API_KEY = "youtube-test-key";
+  const old = globalThis.fetch; let throttle = false;
+  const liveItem = { id: { videoId: "live-cache" }, snippet: { title: "NTV Kenya live", channelTitle: "NTV Kenya", liveBroadcastContent: "live", thumbnails: {} } };
+  globalThis.fetch = async () => throttle ? Response.json({ error: { message: "Rate limited" } }, { status: 429 }) : Response.json({ items: [liveItem] });
+  try {
+    await clearYoutubeGuards();
+    const healthy = await liveTV(new Request("https://anonyverse.com/api/live-tv?refresh=1"));
+    assert.equal(healthy.status, 200);
+    throttle = true;
+    const degraded = await liveTV(new Request("https://anonyverse.com/api/live-tv?refresh=1"));
+    assert.equal(degraded.status, 200);
+    assert.deepEqual((await degraded.json()).stations.map((channel) => channel.title), ["NTV Kenya"]);
+  } finally { globalThis.fetch = old; await clearYoutubeGuards(); if (originalKey === undefined) delete process.env.YOUTUBE_API_KEY; else process.env.YOUTUBE_API_KEY = originalKey; }
 });
 
 test("YouTube sports browse routes q to the dedicated operation", async () => {
