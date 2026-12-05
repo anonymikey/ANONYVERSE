@@ -29,6 +29,7 @@ const P = {
   check: '<path d="M5 12l5 5 9-10"/>', play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.5-4L4 9"/><path d="M4 4v5h5M4 13a8 8 0 0 0 14.5 4L20 15"/><path d="M20 20v-5h-5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', fire: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
 };
 const ico = (n, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
@@ -123,7 +124,7 @@ const sportDate = (it) => { const raw = it?.startTime, n = Number(raw); const d 
 const sportWhen = (it) => { const raw = it?.startTime, n = Number(raw); const d = raw && Number.isFinite(n) && n ? new Date(n < 100000000000 ? n * 1000 : n) : new Date(raw || ""); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 const sportScore = (it) => it.score && (it.score.home !== null || it.score.away !== null) ? `${it.score.home ?? "–"} - ${it.score.away ?? "–"}` : "";
 const sportStatusLabel = (it) => { const status = String(it?.status || ""); if (it?.live || /live|in.?progress|ongoing|match.?ing/i.test(status)) return "LIVE NOW"; if (/not.?start|scheduled|upcoming/i.test(status)) return "UPCOMING"; if (/ended|finish|complete|full.?time|final/i.test(status)) return "FULL TIME"; return status ? status.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toUpperCase() : it?.score ? "FINAL" : "SCHEDULED"; };
-const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, sportStatusLabel(it), sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
+const sub = (it) => it.k === "title" ? [it.year, isSeriesT(it) ? "Show" : "Movie"].filter(Boolean).join(" · ") : it.k === "anime" ? "Anime" : it.k === "audio" ? [it.artist, "Music"].filter(Boolean).join(" · ") : it.k === "sport" ? [it.sub, sportStatusLabel(it), sportScore(it), sportWhen(it)].filter(Boolean).join(" · ") : it.k === "ch1" || it.k === "ch2" ? [it.channelTitle, it.category, "Live now"].filter(Boolean).join(" · ") : (it.country ? it.country.toUpperCase() + " · " : "") + "Live TV";
 let sportsHighlightState = { items: [], autoplay: true, muted: true };
 const openSportHighlight = (it) => {
   const queue = sportsHighlightState.items.filter((item) => item.id !== it.id);
@@ -271,6 +272,39 @@ const VIEWS = {
   sports: { t: "Live Sports", tabs: [["Live now", { s: "sports-live" }], ["Upcoming", { s: "sports-today" }], ["Replays", { s: "sports-replays" }, "sports-replays"], ["Highlights", { s: "sports-highlights" }, "sports-highlights"]] },
   music: { t: "Music", tabs: [["Tems", { s: "music-search", q: "Tems" }], ["Afrobeats", { s: "music-search", q: "Afrobeats" }], ["Amapiano", { s: "music-search", q: "Amapiano" }]] },
 };
+function viewLiveTV(root) {
+  const categoryLinks = ["News & Current Affairs", "Sport, Live", "Faith & Worship", "Music & Culture"];
+  root.innerHTML = `<section class="live-tv-hero"><div class="live-tv-copy"><span class="live-tv-eyebrow"><i></i> KENYA · LIVE NOW</span><h2>Live television,<br><em>all in one place.</em></h2><p>Broadcasts happening right now, curated from Kenyan channels and the wider live community.</p></div><button class="live-tv-refresh" id="liveTVRefresh" type="button" aria-label="Refresh live television">${ico("refresh", 18)}<span>Refresh streams</span></button><div class="live-tv-orbit" aria-hidden="true">${ico("live", 78)}<span>ON AIR</span></div></section><nav class="live-tv-categories" aria-label="Browse live TV categories">${categoryLinks.map((label, i) => `<a href="#tv-category-${["news", "sports", "faith", "music"][i]}">${esc(label)}</a>`).join("")}</nav><section class="sec live-tv-stations" aria-labelledby="liveTVStationsTitle"><div class="live-tv-section-head"><div><span class="live-tv-kicker">THE FRONT ROW</span><h3 id="liveTVStationsTitle">Kenyan TV stations</h3><p>NTV, K24, Citizen, KTN and more when they&apos;re live.</p></div><span class="live-tv-count" id="liveTVCount">FINDING LIVE CHANNELS</span></div><div class="grid land" id="liveTVStations">${sks(5)}</div><p class="msg" id="liveTVStationsMsg" role="status"></p></section><div id="liveTVCategories"></div>`;
+  const stationGrid = $("#liveTVStations"), stationMsg = $("#liveTVStationsMsg"), categoryRoot = $("#liveTVCategories"), count = $("#liveTVCount"), refresh = $("#liveTVRefresh");
+  let request = 0;
+  const paint = (items, target) => { target.innerHTML = ""; items.forEach((item, index) => { const node = card(item); node.style.setProperty("--tv-index", index); target.append(node); }); };
+  const load = async (force = false) => {
+    const id = ++request;
+    refresh.disabled = true; refresh.classList.add("is-loading"); count.textContent = "UPDATING LIVE STREAMS";
+    stationGrid.innerHTML = sks(5); stationMsg.textContent = ""; categoryRoot.innerHTML = "";
+    try {
+      const data = await api("/api/live-tv", force ? { refresh: "1" } : {});
+      if (id !== request) return;
+      const stations = data.stations || [];
+      paint(stations, stationGrid);
+      count.textContent = `${stations.length} STATION${stations.length === 1 ? "" : "S"} LIVE`;
+      if (!stations.length) stationMsg.textContent = "No featured Kenyan station is live right now. Browse the other broadcasts below.";
+      (data.categories || []).forEach((category) => {
+        const section = document.createElement("section"); section.className = "sec live-tv-category"; section.id = `tv-category-${category.id}`;
+        section.innerHTML = `<div class="live-tv-section-head"><div><span class="live-tv-kicker">LIVE · CURATED</span><h3>${esc(category.title)}</h3></div><span class="live-tv-count">${category.items.length} STREAM${category.items.length === 1 ? "" : "S"}</span></div><div class="row" role="list" aria-label="${esc(category.title)} live streams"></div>`;
+        paint(category.items, section.querySelector(".row")); categoryRoot.append(section);
+      });
+      if (!categoryRoot.children.length) stationMsg.textContent = stations.length ? "More live categories will appear as broadcasts start." : "No matching live broadcasts were found. Try refreshing in a moment.";
+    } catch (error) {
+      if (id === request) { stationGrid.innerHTML = ""; count.textContent = "LIVE FEED UNAVAILABLE"; stationMsg.innerHTML = `Couldn’t load live streams. ${esc(error.message || "Please try again shortly.")} <button class="chip" type="button" id="liveTVRetry">Try again</button>`; $("#liveTVRetry").onclick = () => load(true); }
+    } finally {
+      if (id === request) { refresh.disabled = false; refresh.classList.remove("is-loading"); }
+    }
+  };
+  refresh.onclick = () => load(true);
+  load();
+}
+
 function viewMusic(root) {
   root.innerHTML = `<section class="music-head"><div><span class="tag">YOUR SOUND</span><h2>Music, uninterrupted.</h2><p>Search tracks, save them to My Music, build a queue, and keep listening while you move around ANONYVERSE.</p></div><form id="musicSearch" class="music-search"><input name="q" type="search" value="Tems" placeholder="Search songs or artists" aria-label="Search music"><button class="btn red" type="submit">Search</button></form></section><div class="tabs music-tabs"><button class="chip" data-mode="discover" aria-pressed="true">Discover</button><button class="chip" data-mode="saved">My Music</button><button class="chip" data-mode="queue">Queue <small id="queueCount"></small></button></div><section class="sec"><h3 id="musicTitle">Discover</h3><div class="grid" id="musicGrid"><p class="msg">Loading music…</p></div></section><section class="sec" id="musicRelated" hidden><h3 id="musicRelatedTitle">More from this artist</h3><div class="row"></div></section>`;
   const grid = $("#musicGrid"), title = $("#musicTitle"), related = $("#musicRelated"), relatedRow = related.querySelector(".row"), form = $("#musicSearch"), count = $("#queueCount");
@@ -456,7 +490,7 @@ function render() {
   document.querySelectorAll("#nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
   $("#title").textContent = r === "search" ? "Search" : (NAV.find((n) => n[0] === r) || ["", "Home"])[1];
   if (r !== "search" && q.value) { q.value = ""; $("#qx").hidden = true; }
-  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (r === "music") viewMusic(root); else if (r === "sports") viewSports(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
+  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (r === "music") viewMusic(root); else if (r === "sports") viewSports(root); else if (r === "live") viewLiveTV(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
   document.startViewTransition ? document.startViewTransition(run) : run();
 }
 addEventListener("hashchange", render);
@@ -774,6 +808,11 @@ musicFloat.addEventListener("pointermove", (e) => { if (!floatDrag || e.pointerI
 musicFloat.addEventListener("pointerup", (e) => { if (!floatDrag || e.pointerId !== floatDrag.id) return; const d = floatDrag; floatDrag = null; musicFloat.releasePointerCapture?.(e.pointerId); if (d.moved) { const r = musicFloat.getBoundingClientRect(); try { localStorage.setItem("anv:music-float", JSON.stringify({ x: r.left, y: r.top })); } catch {} } else { if (!pl.open) showD(pl, false); pl.classList.remove("compact"); } });
 addEventListener("resize", () => { if (musicFloat.style.left) placeMusicFloat(parseFloat(musicFloat.style.left), parseFloat(musicFloat.style.top)); });
 async function fetchPlay() {
+  if ((cur.k === "ch1" || cur.k === "ch2") && cur.p === "youtube" && cur.media) {
+    const url = new URL(cur.media, location.href);
+    url.searchParams.set("enablejsapi", "1"); url.searchParams.set("origin", location.origin);
+    return { url: url.href, type: "embed" };
+  }
   if (cur.k === "sport" && cur.media && cur.embed) {
     const url = new URL(cur.media, location.href);
     if (/youtube\.com|youtu\.be/i.test(url.hostname)) {

@@ -19,6 +19,7 @@ await kv([["SET", "anv:cfg", JSON.stringify({
   domains: { sports: { mode: "auto", order: ["framex", "backup"] }, movies: { mode: "auto", order: ["framex", "backup"] }, anime: {}, livetv: {},
 }})]]);
 const { GET: browse } = await import("../api/browse.js");
+const { GET: liveTV } = await import("../api/live-tv.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
@@ -27,6 +28,45 @@ const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUB
 const { resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
+
+test("Live TV reports an unconfigured YouTube environment without exposing credentials", async () => {
+  const originalKey = process.env.YOUTUBE_API_KEY;
+  delete process.env.YOUTUBE_API_KEY;
+  try {
+    const response = await liveTV(new Request("https://anonyverse.com/api/live-tv?refresh=1"));
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.match(body.error, /not configured for this environment/i);
+    assert.doesNotMatch(JSON.stringify(body), /API_KEY|secret|token/i);
+  } finally { if (originalKey === undefined) delete process.env.YOUTUBE_API_KEY; else process.env.YOUTUBE_API_KEY = originalKey; }
+});
+
+test("Live TV queries YouTube server-side and groups real live streams by station and category", async () => {
+  const originalFetch = globalThis.fetch, originalKey = process.env.YOUTUBE_API_KEY;
+  process.env.YOUTUBE_API_KEY = "live-tv-test-key";
+  const streams = [
+    { id: { videoId: "ntv-live" }, snippet: { title: "Morning News Live", channelTitle: "NTV Kenya", liveBroadcastContent: "live", thumbnails: { high: { url: "https://img.youtube.com/ntv.jpg" } } } },
+    { id: { videoId: "k24-live" }, snippet: { title: "K24 Live", channelTitle: "K24 TV", liveBroadcastContent: "live", thumbnails: {} } },
+    { id: { videoId: "football-live" }, snippet: { title: "Kenya football live", channelTitle: "Local Sports", liveBroadcastContent: "live", thumbnails: {} } },
+    { id: { videoId: "worship-live" }, snippet: { title: "Gospel Worship Live", channelTitle: "Faith TV", liveBroadcastContent: "live", thumbnails: {} } },
+  ];
+  let requested;
+  globalThis.fetch = async (url) => { requested = new URL(String(url)); return Response.json({ items: streams }); };
+  try {
+    const response = await liveTV(new Request("https://anonyverse.com/api/live-tv?refresh=1"));
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(requested.searchParams.get("key"), "live-tv-test-key");
+    assert.equal(requested.searchParams.get("eventType"), "live");
+    assert.equal(requested.searchParams.get("regionCode"), "KE");
+    assert.equal(requested.searchParams.get("videoEmbeddable"), "true");
+    assert.deepEqual(data.stations.map((item) => item.title), ["NTV Kenya", "K24 TV"]);
+    assert.ok(data.stations[0].media.includes("/embed/ntv-live"));
+    assert.equal(data.categories.find((item) => item.id === "sports").items[0].id, "football-live");
+    assert.equal(data.categories.find((item) => item.id === "faith").items[0].id, "worship-live");
+    assert.doesNotMatch(JSON.stringify(data), /live-tv-test-key/);
+  } finally { globalThis.fetch = originalFetch; if (originalKey === undefined) delete process.env.YOUTUBE_API_KEY; else process.env.YOUTUBE_API_KEY = originalKey; }
+});
 
 test("live and upcoming sports use only XCasper", async () => {
   const live = await (await get("s=sports-live")).json();
