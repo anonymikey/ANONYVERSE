@@ -385,10 +385,8 @@ function viewSports(root) {
   mutedControl.onchange = () => { sportsHighlightState.muted = mutedControl.checked; };
   const unique = (items) => { const seen = new Set(); return items.filter((x) => { const k = `${x.id}|${x.title}`; if (!x.id || seen.has(k)) return false; seen.add(k); return true; }); };
   const matches = (it) => (mode === "highlights" || mode === "replays") || !query || `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam} ${it.sportType}`.toLowerCase().includes(query);
-  const leagueRank = (it) => { const text = `${it.title} ${it.sub} ${it.homeTeam} ${it.awayTeam}`.toLowerCase(); const leagues = ["premier league", "champions league", "la liga", "serie a", "bundesliga", "ligue 1", "fa cup", "europa league", "world cup"]; const i = leagues.findIndex((x) => text.includes(x)); return i < 0 ? leagues.length : i; };
   const renderRails = (items) => {
-    const published = (item) => { const value = String(item.startTime || ""), numeric = Number(value); return numeric ? (numeric < 100000000000 ? numeric * 1000 : numeric) : Date.parse(value) || 0; };
-    const ranked = unique(items).sort((a, b) => published(b) - published(a) || leagueRank(a) - leagueRank(b));
+    const ranked = unique(items); // the server already ranks highlights: official, extended and big matches first
     const make = (track, values) => { track.innerHTML = ""; if (!values.length) { track.innerHTML = `<span class="rail-empty">No additional recent highlights available.</span>`; return; } values.forEach((it) => { const node = card(it); node.classList.add("rail-card"); track.append(node); }); };
     make(topTrack, ranked.slice(0, 8)); make(bottomTrack, ranked.slice(8, 16));
   };
@@ -433,11 +431,8 @@ function viewSports(root) {
       all = olderPage ? unique([...all, ...(lists[0] || [])]) : unique(lists[0] || []);
       previousItems = mode === "highlights" ? all.slice(12) : [];
       if (mode === "replays") all = unique(lists.flat());
-      if (mode === "highlights") {
-        all = all.filter((item) => item.highlight && item.media && item.poster);
-        const published = (item) => { const value = String(item.startTime || ""), numeric = Number(value); return numeric ? (numeric < 100000000000 ? numeric * 1000 : numeric) : Date.parse(value) || 0; };
-        all.sort((a, b) => published(b) - published(a));
-      }
+      // Highlights keep the server's ranking (official, extended and big matches first) instead of upload time.
+      if (mode === "highlights") all = all.filter((item) => item.highlight && item.media && item.poster);
       if (mode === "live") all = all.filter((it) => it.live || liveFallback);
       if (mode === "upcoming") all = all.filter((it) => !it.live && !/ended|finish|complete/i.test(it.status || ""));
       if (mode === "results") all = all.filter((it) => /finish|ended|complete/i.test(it.status || "") || it.score?.home != null || it.score?.away != null);

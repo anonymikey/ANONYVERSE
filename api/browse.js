@@ -17,16 +17,38 @@ const youtubeCategory = (op, item) => {
   if (["sports-replays", "sports-youtube-replays"].includes(op)) return /full match|full game|match replay|extended replay|90 in 90|complete match|replay/.test(text);
   return /highlight|highlights|goals|best moments|matchday|extended/.test(text);
 };
-const youtubeItems = (op, data) => {
-  return pickSportList(data).sort((a, b) => {
-    const published = (item) => Date.parse(item?.snippet?.publishedAt || item?.publishedAt || item?.date || "") || 0;
-    const newest = published(b) - published(a);
-    if (newest) return newest;
-    const official = Number(trustedFootballChannel(b?.snippet?.channelTitle)) - Number(trustedFootballChannel(a?.snippet?.channelTitle));
-    if (official) return official;
-    return Number(youtubeCategory(op, b)) - Number(youtubeCategory(op, a));
-  });
+// Highlights are ranked by what viewers actually want: big competitions and the clubs people
+// follow first, then official broadcasters and extended cuts, then how fresh the upload is.
+const BIG_COMPETITIONS = [
+  [/uefa champions league|champions league/i, 45],
+  [/world cup/i, 45],
+  [/afcon|africa cup of nations/i, 40],
+  [/premier league/i, 40],
+  [/la ?liga|el clasico/i, 36],
+  [/copa (america|libertadores)/i, 34],
+  [/serie a/i, 34],
+  [/bundesliga/i, 34],
+  [/ligue 1/i, 30],
+  [/europa league|conference league/i, 30],
+  [/fa cup|carabao cup|league cup/i, 26],
+];
+const BIG_CLUBS = /(manchester united|manchester city|liverpool|arsenal|chelsea|tottenham|newcastle|real madrid|barcelona|bayern munich|borussia dortmund|paris saint-germain|psg|juventus|ac milan|inter milan|ajax|celtic|al ahly|gor mahia|harambee stars)/i;
+const EXTENDED_CUT = /(extended|full[- ]match|full[- ]game|all goals|every goal|90 in 90)/i;
+const videoPublished = (item) => Date.parse(item?.snippet?.publishedAt || item?.publishedAt || item?.date || "") || 0;
+const sportsVideoScore = (op, item) => {
+  const s = item?.snippet || {};
+  const text = `${s.title || ""} ${s.description || ""} ${s.channelTitle || ""} ${Array.isArray(s.tags) ? s.tags.join(" ") : ""}`;
+  const published = videoPublished(item), ageHours = published ? Math.max(0, (Date.now() - published) / 3600000) : 24 * 21;
+  let score = Math.max(0, 120 - ageHours * 2.2); // freshness, spent after about two and a half days
+  if (trustedFootballChannel(s.channelTitle)) score += 55; // official broadcaster or club channel
+  if (EXTENDED_CUT.test(text)) score += 16;
+  const competition = BIG_COMPETITIONS.find(([pattern]) => pattern.test(text));
+  if (competition) score += competition[1];
+  if (BIG_CLUBS.test(text)) score += 12;
+  if (youtubeCategory(op, item)) score += 10;
+  return score;
 };
+const youtubeItems = (op, data) => pickSportList(data).sort((a, b) => sportsVideoScore(op, b) - sportsVideoScore(op, a) || videoPublished(b) - videoPublished(a));
 const startMs = (value) => {
   const numeric = Number(value);
   if (numeric) return numeric < 100000000000 ? numeric * 1000 : numeric;

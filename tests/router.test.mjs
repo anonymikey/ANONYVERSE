@@ -506,6 +506,19 @@ test("YouTube sports highlights prioritize latest uploads and keep the full feed
   assert.deepEqual(new Set(r.items.map((x) => x.id)), new Set(["official-1", "club-1", "random-1", "interview-1"]));
 });
 
+test("highlights lead with official extended coverage of big matches, not the newest fan clip", async () => {
+  const old = globalThis.fetch, now = Date.now(), ago = (hours) => new Date(now - hours * 3600000).toISOString();
+  const thumb = (id) => ({ default: { url: `https://img.youtube.com/vi/${id}/default.jpg` } });
+  globalThis.fetch = async () => Response.json({ items: [
+    { id: { videoId: "fan-new" }, snippet: { title: "Chelsea vs Arsenal goals", channelTitle: "Random Fan Channel", publishedAt: ago(1), thumbnails: thumb("fan-new") } },
+    { id: { videoId: "pl-official" }, snippet: { title: "Chelsea vs Liverpool | Match Highlights", channelTitle: "Premier League", publishedAt: ago(30), thumbnails: thumb("pl-official") } },
+    { id: { videoId: "uefa-extended" }, snippet: { title: "Real Madrid vs Bayern | Extended Highlights", channelTitle: "UEFA Champions League", publishedAt: ago(20), thumbnails: thumb("uefa-extended") } },
+  ] });
+  const r = await (await get("s=sports-youtube-highlights&q=highlights")).json();
+  globalThis.fetch = old;
+  assert.deepEqual(r.items.map((x) => x.id), ["uefa-extended", "pl-official", "fan-new"]);
+});
+
 test("GOAL API requests use bearer auth and normalize fixture fields", async () => {
   assert.equal(GOALAPI.ops["sports-highlights"], "/videos?limit={limit}&offset={offset}");
   process.env.GOAL_API_KEY = "goal-api-test-key";
