@@ -12,12 +12,12 @@ function extract(k, d) {
   else if (k === "audio") { url = d?.url ?? findUrl(d, /^(url|link|stream|audio|src|play)/i); type = url && typeOfUrl(url); }
   else if (k === "anime") { url = findUrl(d, /proxy/i) || findUrl(d, /^(url|stream|hls|src)/i); type = url && typeOfUrl(url); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   else if (k === "ch1") { url = findUrl(d, /^(url|stream|hls|src)/i); type = url && "hls"; if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
-  else { url = d?.url ?? findUrl(d, /proxy|m3u8|hls|stream|play/i); type = url && (/m3u8|hls/i.test(url) ? "hls" : "file"); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
+  else { url = d?.url ?? findUrl(d, /proxy|m3u8|hls|stream|play/i); const declared = d?.type === "hls" || d?.type === "file" ? d.type : ""; type = url && (declared || (/m3u8|hls/i.test(url) ? "hls" : "file")); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   return { url, type, expiresIn: Number(expiresIn) || undefined, expiresAt: expiresAt || undefined };
 }
 
 async function verifyStream(url, type) {
-  if (type === "embed") return;
+  if (type === "embed") return {};
   let res;
   try {
     res = await fetch(url, { headers: { Range: "bytes=0-1", "User-Agent": "Mozilla/5.0 (compatible; ANONYVERSE/1.0)" }, signal: AbortSignal.timeout(7000), redirect: "follow", cache: "no-store" });
@@ -26,6 +26,9 @@ async function verifyStream(url, type) {
   try { await res.body?.cancel(); } catch {}
   if (!res.ok) throw new HttpError(res.status, `Stream is unavailable (${res.status})`);
   if (/json|html|text\/plain/i.test(contentType)) throw new HttpError(502, "The upstream returned an error document instead of media");
+  // A playlist endpoint ("/api/live/stream?matchId=...") has no .m3u8 in its URL, so trust the media type:
+  // without this the browser gets a manifest as a plain file and desktop Chrome can never play it.
+  return { type: /mpegurl/i.test(contentType) ? "hls" : "" };
 }
 
 // Returns only short-lived playback URLs. Keys never leave the server. If the item's own provider is down,
@@ -48,7 +51,7 @@ export async function GET(request) {
         const playbackId = op === "stream-showbox" ? (p.get("slug") || pid) : pid;
         const d = await S.call(prov, op, { id: playbackId, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
-        if (prov.id !== "framex") await verifyStream(r.url, r.type);
+        if (prov.id !== "framex") { const probe = await verifyStream(r.url, r.type); if (probe?.type) r.type = probe.type; }
         return json({ ...r, provider: prov.id, matched: prov.id !== pref });
       } catch (e) { last = e; }
     }

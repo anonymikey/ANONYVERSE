@@ -404,6 +404,9 @@ test("sports playback route selects live stream mode for live matches", async ()
   globalThis.fetch = async (u) => { requested = String(u); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
   const r = await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-live&p=xcasper&live=1"));
   assert.equal(r.status, 200); assert.match(requested, /\/api\/live\/stream\?matchId=m-live&tab=live$/);
+  // The live URL carries no .m3u8, so the type must come from the provider/probe: desktop Chrome cannot
+  // play HLS from a plain <video src>, it needs Hls.js, which only runs when the type is "hls".
+  assert.equal((await r.json()).type, "hls");
   globalThis.fetch = original;
 });
 test("sports playback converts match timestamps to XCasper schedule dates", async () => {
@@ -411,6 +414,7 @@ test("sports playback converts match timestamps to XCasper schedule dates", asyn
   globalThis.fetch = async (u) => { urls.push(String(u)); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
   const r = await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m1&p=xcasper&sportType=football&date=1795969800000"));
   assert.equal(r.status, 200); assert.match(urls[0], /date=2026-11-29/); assert.match(urls[0], /sportType=football/);
+  assert.equal((await r.json()).type, "hls");
   globalThis.fetch = original;
 });
 test("admin saves keep XCasper playback guarded", async () => {
@@ -433,6 +437,24 @@ test("admin needs a token and a CSRF header", async () => {
   assert.equal(ok.status, 200); const ck = ok.headers.get("set-cookie").split(";")[0];
   assert.equal((await admin.GET(new Request("https://x/api/admin?a=state", { headers: { cookie: ck } }))).status, 200);
   assert.equal((await admin.POST(new Request("https://x/api/admin?a=reset", { method: "POST", headers: { cookie: ck }, body: "{}" }))).status, 400);
+});
+
+test("admin shows YouTube units spent today and whether the block is active", async () => {
+  const login = await admin.POST(new Request("https://x/api/admin?a=login", { method: "POST", body: JSON.stringify({ token: process.env.ADMIN_TOKEN }) }));
+  const ck = login.headers.get("set-cookie").split(";")[0];
+  const day = youtubeQuotaDay(), usage = `anv:yt:usage:${day}`, blocked = `anv:yt:blocked:${day}`;
+  await kv([["DEL", usage], ["HINCRBY", usage, "units", 400], ["SET", blocked, "1"], ["SET", "anv:yt:cool", "1"]]);
+  try {
+    const body = await (await admin.GET(new Request("https://x/api/admin?a=state", { headers: { cookie: ck } }))).json();
+    assert.equal(body.youtube.day, day);
+    assert.equal(body.youtube.units, 400);
+    assert.equal(body.youtube.searches, 4);
+    assert.equal(body.youtube.blocked, true);
+    assert.equal(body.youtube.cooling, true);
+    assert.ok(body.youtube.budget > 400);
+    assert.equal(body.youtube.remaining, body.youtube.budget - 400);
+    assert.match(body.youtube.resetsAt, /T0[78]:00:00\.000Z$/); // midnight Pacific, not UTC
+  } finally { await kv([["DEL", usage], ["DEL", blocked], ["DEL", "anv:yt:cool"]]); }
 });
 
 test("YouTube provider keeps its API key in the server-side query and builds the official search URL", async () => {
