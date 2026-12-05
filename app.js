@@ -274,14 +274,16 @@ const VIEWS = {
 };
 function viewLiveTV(root) {
   const categoryLinks = ["News & Current Affairs", "Sport, Live", "Faith & Worship", "Music & Culture"];
-  root.innerHTML = `<section class="live-tv-hero"><div class="live-tv-copy"><span class="live-tv-eyebrow"><i></i> KENYA · LIVE NOW</span><h2>Live television,<br><em>all in one place.</em></h2><p>Broadcasts happening right now, curated from Kenyan channels and the wider live community.</p></div><button class="live-tv-refresh" id="liveTVRefresh" type="button" aria-label="Refresh live television">${ico("refresh", 18)}<span>Refresh streams</span></button><div class="live-tv-orbit" aria-hidden="true">${ico("live", 78)}<span>ON AIR</span></div></section><nav class="live-tv-categories" aria-label="Browse live TV categories">${categoryLinks.map((label, i) => `<a href="#tv-category-${["news", "sports", "faith", "music"][i]}">${esc(label)}</a>`).join("")}</nav><section class="sec live-tv-stations" aria-labelledby="liveTVStationsTitle"><div class="live-tv-section-head"><div><span class="live-tv-kicker">THE FRONT ROW</span><h3 id="liveTVStationsTitle">Kenyan TV stations</h3><p>NTV, K24, Citizen, KTN and more when they&apos;re live.</p></div><span class="live-tv-count" id="liveTVCount">FINDING LIVE CHANNELS</span></div><div class="grid land" id="liveTVStations">${sks(5)}</div><p class="msg" id="liveTVStationsMsg" role="status"></p></section><div id="liveTVCategories"></div>`;
+  root.innerHTML = `<section class="live-tv-hero"><div class="live-tv-copy"><span class="live-tv-eyebrow"><i></i> KENYA · LIVE NOW</span><h2>Live television,<br><em>all in one place.</em></h2><p>Broadcasts happening right now, curated from Kenyan channels and the wider live community.</p></div><button class="live-tv-refresh" id="liveTVRefresh" type="button" aria-label="Refresh live television">${ico("refresh", 18)}<span>Refresh streams</span></button><div class="live-tv-orbit" aria-hidden="true">${ico("live", 78)}<span>ON AIR</span></div></section><nav class="live-tv-categories" aria-label="Browse live TV categories">${categoryLinks.map((label, i) => `<a href="#tv-category-${["news", "sports", "faith", "music"][i]}">${esc(label)}</a>`).join("")}</nav><section class="sec live-tv-stations" aria-labelledby="liveTVStationsTitle"><div class="live-tv-section-head"><div><span class="live-tv-kicker">THE FRONT ROW</span><h3 id="liveTVStationsTitle">Kenyan TV stations</h3><p>NTV, K24, Citizen, KTN and more when they&apos;re live.</p></div><span class="live-tv-count" id="liveTVCount">FINDING LIVE CHANNELS</span></div><div class="grid land" id="liveTVStations">${sks(5)}</div><p class="msg" id="liveTVStationsMsg" role="status"></p></section><section class="sec live-tv-stations" id="liveTVInternational" aria-labelledby="liveTVIntlTitle" hidden><div class="live-tv-section-head"><div><span class="live-tv-kicker">WORLDWIDE</span><h3 id="liveTVIntlTitle">International live</h3><p>BBC, CNN, Sky News and more world broadcasters when they are live.</p></div><span class="live-tv-count" id="liveTVIntlCount"></span></div><div class="grid land" id="liveTVIntlGrid"></div></section><div id="liveTVCategories"></div>`;
   const stationGrid = $("#liveTVStations"), stationMsg = $("#liveTVStationsMsg"), categoryRoot = $("#liveTVCategories"), count = $("#liveTVCount"), refresh = $("#liveTVRefresh");
+  const intlSection = $("#liveTVInternational"), intlGrid = $("#liveTVIntlGrid"), intlCount = $("#liveTVIntlCount");
   let request = 0;
   const paint = (items, target) => { target.innerHTML = ""; items.forEach((item, index) => { const node = card(item); node.style.setProperty("--tv-index", index); target.append(node); }); };
   const load = async (force = false) => {
     const id = ++request;
     refresh.disabled = true; refresh.classList.add("is-loading"); count.textContent = "UPDATING LIVE STREAMS";
     stationGrid.innerHTML = sks(5); stationMsg.textContent = ""; categoryRoot.innerHTML = "";
+    intlSection.hidden = true; intlGrid.innerHTML = ""; intlCount.textContent = "";
     try {
       const data = await api("/api/live-tv", force ? { refresh: "1" } : {});
       if (id !== request) return;
@@ -289,6 +291,10 @@ function viewLiveTV(root) {
       paint(stations, stationGrid);
       count.textContent = `${stations.length} STATION${stations.length === 1 ? "" : "S"} LIVE`;
       if (!stations.length) stationMsg.textContent = "No featured Kenyan station is live right now. Browse the other broadcasts below.";
+      const international = data.international || [];
+      intlSection.hidden = !international.length;
+      intlCount.textContent = international.length ? `${international.length} LIVE` : "";
+      paint(international, intlGrid);
       (data.categories || []).forEach((category) => {
         const section = document.createElement("section"); section.className = "sec live-tv-category"; section.id = `tv-category-${category.id}`;
         section.innerHTML = `<div class="live-tv-section-head"><div><span class="live-tv-kicker">LIVE · CURATED</span><h3>${esc(category.title)}</h3></div><span class="live-tv-count">${category.items.length} STREAM${category.items.length === 1 ? "" : "S"}</span></div><div class="row" role="list" aria-label="${esc(category.title)} live streams"></div>`;
@@ -296,7 +302,7 @@ function viewLiveTV(root) {
       });
       if (!categoryRoot.children.length) stationMsg.textContent = stations.length ? "More live categories will appear as broadcasts start." : "No matching live broadcasts were found. Try refreshing in a moment.";
     } catch (error) {
-      if (id === request) { stationGrid.innerHTML = ""; count.textContent = "LIVE FEED UNAVAILABLE"; stationMsg.innerHTML = `Couldn’t load live streams. ${esc(error.message || "Please try again shortly.")} <button class="chip" type="button" id="liveTVRetry">Try again</button>`; $("#liveTVRetry").onclick = () => load(true); }
+      if (id === request) { stationGrid.innerHTML = ""; intlSection.hidden = true; intlGrid.innerHTML = ""; count.textContent = "LIVE FEED UNAVAILABLE"; stationMsg.innerHTML = `Couldn’t load live streams. ${esc(error.message || "Please try again shortly.")} <button class="chip" type="button" id="liveTVRetry">Try again</button>`; $("#liveTVRetry").onclick = () => load(true); }
     } finally {
       if (id === request) { refresh.disabled = false; refresh.classList.remove("is-loading"); }
     }
