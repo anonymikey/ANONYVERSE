@@ -531,13 +531,22 @@ function sportTable(rows, kind) {
     lineup: [["player", ["player", "playerName", "name", "athlete"]], ["team", ["team", "teamName", "side"]], ["position", ["position", "role"]], ["number", ["number", "shirtNumber", "jersey"]]],
     stats: [["metric", ["metric", "name", "label", "type"]], ["home", ["home", "homeValue", "valueHome", "team1"]], ["away", ["away", "awayValue", "valueAway", "team2"]]],
   };
-  const cols = presets[kind] || Object.keys(rows[0]).filter((k) => sportScalar(rows[0][k])).slice(0, 5).map((k) => [k, [k]]);
-  return `<div class="sport-table-wrap"><table class="sport-table"><thead><tr>${cols.map(([l]) => `<th>${esc(sportLabel(l))}</th>`).join("")}</tr></thead><tbody>${rows.slice(0, 60).map((r) => `<tr>${cols.map(([, keys]) => `<td>${esc(sportScalar(sportCell(r, keys))) || "—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const isIdentifier = (key) => /^(?:id|.*(?:Id|ID|_id))$/.test(key) || /identifier/i.test(key);
+  const cols = presets[kind] || Object.keys(rows[0]).filter((k) => !isIdentifier(k) && sportScalar(rows[0][k])).slice(0, 5).map((k) => [k, [k]]);
+  const visible = cols.filter(([label, keys]) => !isIdentifier(label) && !keys.every(isIdentifier));
+  if (!visible.length) return "";
+  return `<div class="sport-table-wrap"><table class="sport-table"><thead><tr>${visible.map(([l]) => `<th>${esc(sportLabel(l))}</th>`).join("")}</tr></thead><tbody>${rows.slice(0, 60).map((r) => `<tr>${visible.map(([, keys]) => `<td>${esc(sportScalar(sportCell(r, keys))) || "—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function sportInfo(value) {
   const root = value?.data ?? value?.result ?? value;
   if (!root || typeof root !== "object" || Array.isArray(root)) return "";
-  const pairs = [], walk = (v, path = [], depth = 0) => { if (pairs.length >= 24 || depth > 3 || v == null) return; if (sportScalar(v)) { pairs.push([path.at(-1) || "Detail", v]); return; } if (Array.isArray(v)) return; Object.entries(v).forEach(([k, x]) => walk(x, [...path, k], depth + 1)); };
+  const pairs = [], isIdentifier = (key) => /^(?:id|.*(?:Id|ID|_id))$/.test(key) || /identifier/i.test(key);
+  const walk = (v, path = [], depth = 0) => {
+    if (pairs.length >= 24 || depth > 3 || v == null) return;
+    if (sportScalar(v)) { const key = path.at(-1) || "Detail"; if (!isIdentifier(key)) pairs.push([key, v]); return; }
+    if (Array.isArray(v)) return;
+    Object.entries(v).forEach(([k, x]) => { if (!isIdentifier(k)) walk(x, [...path, k], depth + 1); });
+  };
   walk(root);
   return pairs.length ? `<div class="sport-info-grid">${pairs.map(([k, v]) => `<div><small>${esc(sportLabel(k))}</small><b>${esc(sportScalar(v))}</b></div>`).join("")}</div>` : "";
 }
@@ -608,7 +617,7 @@ function sportPayloadView(payload, kind) {
   if (!payload) return `<p class="msg">No live data was returned for this section.</p>`;
   const root = payload.data ?? payload.result ?? payload;
   const unavailable = sportUnavailable(root, kind);
-  if (unavailable) return `<div class="sport-data-empty"><b>${esc(unavailable)}</b><span>Provided directly by Goal API when available.</span></div>`;
+  if (unavailable) return `<div class="sport-data-empty"><b>${esc(unavailable)}</b><span>Match details update as information becomes available.</span></div>`;
   const rows = sportRecords(root);
   const overview = kind === "overview" ? sportOverviewView(root) : "";
   const h2h = kind === "h2h" ? sportH2HView(root) : "";
@@ -618,7 +627,7 @@ function sportPayloadView(payload, kind) {
 }
 function sportSection(id, label, payload, kind) {
   if (!payload) return "";
-  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><span class="sport-panel-kicker">GOAL API DATA</span><h4>${esc(label)}</h4></div>${sportPayloadView(payload, kind)}</article>`;
+  return `<article class="sport-panel" id="${id}"><div class="sport-panel-head"><span class="sport-panel-kicker">MATCH CENTRE</span><h4>${esc(label)}</h4></div>${sportPayloadView(payload, kind)}</article>`;
 }
 async function openSportDetail(it) {
   const tok = ++dTok, when = sportWhen(it), score = sportScore(it), league = it.sub || "Sports";
@@ -650,7 +659,7 @@ async function openSportDetail(it) {
     const job = jobs.find(([id]) => id === sectionId);
     if (!job) return;
     const [, label, op, kind, id] = job;
-    if (!id && op !== "sports-news") { B.innerHTML = `<p class="msg">This match does not include the league or team ID needed for ${esc(label.toLowerCase())}.</p>`; return; }
+    if (!id && op !== "sports-news") { B.innerHTML = `<p class="msg">${esc(label)} details are not available for this match yet.</p>`; return; }
     B.innerHTML = `<div class="sport-loading"><i></i><i></i><i></i><span>Loading ${esc(label.toLowerCase())}…</span></div>`;
     try {
       const result = await api("/api/sports-detail", { op, id, p: "goalapi", source: it.p || "", home: it.homeTeam || "", away: it.awayTeam || "", sportType: it.sportType || "football", date: sportDate(it), page: 1, team1Id: it.homeTeamId || "", team2Id: it.awayTeamId || "", q: `${it.homeTeam || ""} ${it.awayTeam || ""} ${league}` });
@@ -707,7 +716,7 @@ function renderDetail(it, d) {
 }
 
 /* ---------- Player ---------- */
-const pl = $("#player"), vid = $("#vid"); let frm = $("#frm"); const st = $("#status"), ld = $("#ld"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicFloat = $("#musicFloat"), musicFloatArt = $("#musicFloatArt"), musicFloatTitle = $("#musicFloatTitle");
+const pl = $("#player"), vid = $("#vid"); let frm = $("#frm"); const st = $("#status"), ld = $("#ld"), streamNotice = $("#streamNotice"), streamNoticeDetail = $("#streamNoticeDetail"), pb = $("#playBtn"), musicCtl = $("#musicCtl"), musicSave = $("#musicSave"), musicQueue = $("#musicQueue"), musicRepeat = $("#musicRepeat"), musicAuto = $("#musicAuto"), musicMode = $("#musicMode"), musicFormat = $("#musicFormat"), musicDownload = $("#musicDownload"), musicProgress = $("#musicProgress"), musicFloat = $("#musicFloat"), musicFloatArt = $("#musicFloatArt"), musicFloatTitle = $("#musicFloatTitle");
 let stallT, stalls = 0, lastS, nextT, cur = null, timer = null, hls = null, recovering = false, fails = 0, lastSave = 0, ytPlayer = null, ytApiPromise = null;
 let musicRepeatMode = localStorage.getItem("anv:music-repeat") || "off";
 let musicAutoPlay = localStorage.getItem("anv:music-autoplay") === "1";
@@ -735,6 +744,9 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
 }
 function openPlayer(it, o = {}) {
   cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false, sportsAutoPlay: o.sportsAutoPlay ?? it.k === "sport", sportsMuted: o.sportsMuted ?? it.k === "sport", sportsQueue: o.sportsQueue || [] }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
+  const matchStatus = sportStatusLabel(it), notStarted = it.k === "sport" && !it.live && ["UPCOMING", "SCHEDULED"].includes(matchStatus);
+  streamNotice.hidden = !notStarted;
+  streamNoticeDetail.textContent = [it.homeTeam && it.awayTeam ? `${it.homeTeam} vs ${it.awayTeam}` : "", sportWhen(it)].filter(Boolean).join(" · ") || "We’ll begin as soon as the live event starts.";
   $("#pTitle").textContent = it.title; $("#pMeta").textContent = [o.label, sub(it)].filter(Boolean).join(" · ");
   $("#res").hidden = $("#dl").hidden = it.k !== "title"; $("#next").hidden = !(o.max && o.ep < o.max); musicCtl.hidden = it.k !== "audio";
   if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "Music video fallback · playback continues while you browse"; }
@@ -823,8 +835,8 @@ function setSource(s, pos, play) {
         if (ytPlayer?.loadVideoById) { ytPlayer.loadVideoById(ytId); if (cur.sportsMuted) ytPlayer.mute(); else ytPlayer.unMute(); return; }
         restoreFrame(); frm.src = s.url;
         ytPlayer = new YT.Player(frm, { events: {
-          onReady: (event) => { if (cur !== active) return; cur.sportsMuted ? event.target.mute() : event.target.unMute(); if (cur.sportsAutoPlay) event.target.playVideo(); else event.target.pauseVideo(); ld.classList.add("off"); },
-          onStateChange: (event) => { if (event.data === YT.PlayerState.ENDED) advanceSportHighlight(); },
+          onReady: (event) => { if (cur !== active) return; cur.sportsMuted ? event.target.mute() : event.target.unMute(); if (cur.sportsAutoPlay) event.target.playVideo(); else event.target.pauseVideo(); ld.classList.add("off"); ld.hidden = true; },
+          onStateChange: (event) => { if (event.data === YT.PlayerState.PLAYING) { streamNotice.hidden = true; ld.hidden = true; } if (event.data === YT.PlayerState.ENDED) advanceSportHighlight(); },
           onError: () => advanceSportHighlight(true),
         } });
       };
@@ -854,12 +866,12 @@ function setSource(s, pos, play) {
 async function refresh(resumeAt) {
   if (recovering || !cur) return; recovering = true;
   const pos = resumeAt ?? (vid.currentTime || 0), play = resumeAt != null ? true : cur.k === "sport" ? cur.sportsAutoPlay : !vid.paused;
-  ld.classList.remove("off"); st.textContent = "Loading stream…";
+  ld.hidden = false; ld.classList.remove("off"); st.textContent = "Loading stream…";
   try {
     const s = await fetchPlay(); clearTimeout(timer);
     if (s.expiresIn) timer = setTimeout(() => refresh(), Math.max(30, s.expiresIn - 90) * 1000); // refresh ~90s before expiry
     lastS = s; setSource(s, pos, play); armStall();
-  } catch (e) { ld.classList.add("off"); st.textContent = `Couldn’t start playback (${e.message}).`; }
+  } catch (e) { ld.classList.add("off"); const upcoming = cur?.k === "sport" && !cur.live && ["UPCOMING", "SCHEDULED"].includes(sportStatusLabel(cur)); if (upcoming) ld.hidden = true; st.textContent = upcoming ? "Live coverage will appear when the event begins." : `Couldn’t start playback (${e.message}).`; }
   finally { recovering = false; }
 }
 const mediaErr = () => { const e = vid.error; return e ? ["", "aborted", "network error", "decode error", "source not supported"][e.code] || "code " + e.code : "unknown"; };
@@ -868,10 +880,10 @@ function onFail() { if (!cur || !(vid.getAttribute("src") || hls)) return;
   if (cur.k === "audio" && musicPlaybackMode === "audio" && !cur.media) { ld.classList.add("off"); st.textContent = "This audio source is unavailable. Switch to Video mode or choose another track."; return; }
   if (lastS && lastS.type === "file" && !lastS.triedHls && window.Hls?.isSupported() && /m3u8|manifest|playlist/i.test(lastS.url)) { lastS.triedHls = true; setSource({ url: lastS.url, type: "hls" }, 0, true); return; } if (++fails > 3) { ld.classList.add("off"); st.textContent = "Playback keeps failing (" + mediaErr() + "). Try another quality or title."; return; } if (fails >= 2 && lastS?.provider) (cur.skip ||= []).push(lastS.provider); refresh(); }
 vid.addEventListener("error", onFail);
-vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); pb.hidden = true; st.textContent = ""; updateMusicFloat(); });
+vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); ld.hidden = true; pb.hidden = true; streamNotice.hidden = true; st.textContent = ""; updateMusicFloat(); });
 vid.addEventListener("pause", updateMusicFloat);
-vid.addEventListener("waiting", () => ld.classList.remove("off"));
-vid.addEventListener("canplay", () => ld.classList.add("off"));
+vid.addEventListener("waiting", () => { ld.hidden = false; ld.classList.remove("off"); if (cur?.k === "sport") st.textContent = "Buffering the live feed…"; });
+vid.addEventListener("canplay", () => { ld.classList.add("off"); ld.hidden = true; });
 vid.addEventListener("timeupdate", () => { if (!resumable() || Date.now() - lastSave < 5000) return; lastSave = Date.now(); saveProg(); });
 vid.addEventListener("ended", () => {
   if (cur?.k === "sport" && cur.highlight) { advanceSportHighlight(); return; }
