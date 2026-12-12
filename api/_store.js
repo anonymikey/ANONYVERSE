@@ -13,7 +13,9 @@ function memExec([op, k, ...a]) {
     case "DEL": mem.kv.delete(k); mem.h.delete(k); mem.l.delete(k); return 1;
     case "HINCRBY": { const h = mem.h.get(k) || mem.h.set(k, {}).get(k); h[a[0]] = (+h[a[0]] || 0) + +a[1]; return h[a[0]]; }
     case "HGETALL": return Object.entries(mem.h.get(k) || {}).flatMap(([f, v]) => [f, String(v)]);
+    case "HDEL": { const h = mem.h.get(k); if (!h) return 0; let n = 0; for (const f of a) if (Object.hasOwn(h, f)) { delete h[f]; n++; } return n; }
     case "LPUSH": { const l = mem.l.get(k) || mem.l.set(k, []).get(k); l.unshift(a[0]); return l.length; }
+    case "RPUSH": { const l = mem.l.get(k) || mem.l.set(k, []).get(k); l.push(...a); return l.length; }
     case "LTRIM": { const l = mem.l.get(k); if (l) mem.l.set(k, l.slice(+a[0], +a[1] + 1)); return "OK"; }
     case "LRANGE": return (mem.l.get(k) || []).slice(+a[0], +a[1] + 1);
     default: return null;

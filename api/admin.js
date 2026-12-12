@@ -117,6 +117,18 @@ async function handle(request) {
       const r = await kv([["HGETALL", "anv:u"], ["LRANGE", "anv:log", 0, 99], ...days.map((d) => ["HGETALL", "anv:d:" + d])]);
       return no({ totals: toObj(r[0]), log: (r[1] || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean), days: days.map((d, i) => ({ day: d, ...toObj(r[2 + i]) })) });
     }
+    if (a === "cleanup-usage" && post) {
+      const retired = new Set(["framex", "rapidapi"]), days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
+      const r = await kv([["HGETALL", "anv:u"], ["LRANGE", "anv:log", 0, 99], ...days.map((d) => ["HGETALL", "anv:d:" + d])]);
+      const fields = (flat) => { const out = []; for (let i = 0; i < (flat || []).length; i += 2) if (retired.has(String(flat[i]).split("|")[0])) out.push(flat[i]); return out; };
+      const cmds = [];
+      for (const f of fields(r[0])) cmds.push(["HDEL", "anv:u", f]);
+      for (let i = 0; i < days.length; i++) for (const f of fields(r[2 + i])) cmds.push(["HDEL", "anv:d:" + days[i], f]);
+      const keep = (r[1] || []).filter((x) => { try { return !retired.has(String(JSON.parse(x)?.p || "")); } catch { return true; } });
+      if (keep.length !== (r[1] || []).length) { cmds.push(["DEL", "anv:log"]); if (keep.length) cmds.push(["RPUSH", "anv:log", ...keep], ["LTRIM", "anv:log", 0, 99]); }
+      if (cmds.length) await kv(cmds);
+      return no({ ok: true, removed: { aggregateFields: fields(r[0]).length, dailyFields: days.reduce((n, _, i) => n + fields(r[2 + i]).length, 0), logEntries: (r[1] || []).length - keep.length } });
+    }
     if (a === "health" && post) {
       const cfg = await loadConfig(true), jobs = [];
       for (const p of Object.values(cfg.providers)) {
