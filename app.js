@@ -1030,6 +1030,11 @@ addEventListener("popstate", () => { if (ignorePop > 0) { ignorePop--; return; }
 $("#pxx").innerHTML = ico("x", 20); $("#pxx").onclick = closePlayer;
 $("#foot").innerHTML = `<span>© ${new Date().getFullYear()} ANONYVERSE</span><a href="/docs">Docs</a><a href="https://t.me/ANONYMIKEY" target="_blank" rel="noopener">${TG(16)} Developer</a><a href="https://t.me/anonymiketech1" target="_blank" rel="noopener">${TG(16)} Channel</a><a href="https://www.anonymiketech.space/" target="_blank" rel="noopener">${ico("globe", 16)} anonymiketech.space</a>`;
 addEventListener("online", () => toast("Back online")); addEventListener("offline", () => toast("You’re offline"));
+const movieOutage = $("#movieOutage"), movieOutageClose = $("#movieOutageClose");
+if (movieOutage && movieOutageClose) {
+  if (localStorage.getItem("anv:movie-outage-dismissed") === "1") movieOutage.hidden = true;
+  movieOutageClose.onclick = () => { movieOutage.hidden = true; localStorage.setItem("anv:movie-outage-dismissed", "1"); };
+}
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 
 render();

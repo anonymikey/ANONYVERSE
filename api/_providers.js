@@ -195,6 +195,22 @@ export async function storeYoutubeLookup(key, data) {
   await kv([["SET", key, JSON.stringify({ at: Date.now(), data }), "EX", Math.round(YT_STALE_MS / 1000)]]);
 }
 
+const xcasperMusicCacheKey = (url) => `anv:xcasper:music:${hashKey(url)}`;
+const xcasperMusicCacheMs = 60 * 1000;
+async function cachedXcasperMusic(url) {
+  if (process.env.NODE_ENV !== "production") return null;
+  try {
+    const [raw] = await kv([["GET", xcasperMusicCacheKey(url)]]);
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    return entry?.data && Date.now() - Number(entry.at || 0) < xcasperMusicCacheMs ? entry.data : null;
+  } catch { return null; }
+}
+async function storeXcasperMusic(url, data) {
+  if (process.env.NODE_ENV !== "production") return;
+  try { await kv([["SET", xcasperMusicCacheKey(url), JSON.stringify({ at: Date.now(), data }), "EX", Math.ceil(xcasperMusicCacheMs / 1000)]]); } catch {}
+}
+
 /* ---- Live sports playlists
    Resolving a live match costs a provider call and a manifest probe, which is most of the delay before
    a game starts. The playlist URL is stable for the whole broadcast, so keep it briefly: a replay (stall
@@ -262,6 +278,10 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   }
   if (p.origin) { const site = process.env.SITE_URL || (request ? new URL(request.url).origin : ""); if (site) { headers.Origin = site.replace(/\/$/, ""); headers.Referer = headers.Origin + "/"; } }
   if (p.id === "goalapi") await reserveGoalApiRequest();
+  if (p.id === "xcasper" && op === "music-search") {
+    const cached = await cachedXcasperMusic(url.toString());
+    if (cached) return cached;
+  }
   let ytKey = "", ytCached = null;
   if (p.id === "youtube") {
     if (await youtubeQuotaExhausted()) throw new HttpError(503, "youtube: daily quota is exhausted");
@@ -299,6 +319,7 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
   let data; try { data = JSON.parse(body); } catch { throw new HttpError(502, `${p.id}: response was not JSON`); }
   if (p.check && data?.[p.check] !== true) throw new HttpError(502, "The upstream returned an unsuccessful response");
   if (ytKey) await storeYoutubeLookup(ytKey, data);
+  if (p.id === "xcasper" && op === "music-search") await storeXcasperMusic(url.toString(), data);
   return data;
 }
 export const safeUrl = (p, op, vars) => { const rel = fill(p.ops?.[op] || "", vars || {}); return rel ? p.base.replace(/\/$/, "") + rel : ""; };

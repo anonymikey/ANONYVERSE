@@ -1,7 +1,7 @@
 import { json, fail, findKey, findUrl, limited, HttpError } from "./_lib.js";
 import { session } from "./_router.js";
 
-const FORMATS = new Map([["mp3", "music-download-mp3"], ["mp4", "music-download-mp4"], ["m4a", "music-download-audio"], ["webm", "music-download-audio"]]);
+const FORMATS = new Map([["mp3", "music-download-mp3"]]);
 const cleanName = (s) => String(s || "ANONYVERSE Music").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "ANONYVERSE Music";
 const ext = (s) => String(s || "").toLowerCase().replace(/^\./, "").replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
 
@@ -56,7 +56,7 @@ export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const requestedFormat = String(params.get("format") || "mp3").toLowerCase();
   const daveOp = FORMATS.get(requestedFormat);
-  if (!daveOp) return json({ error: "Unsupported format. Choose MP3, M4A, MP4, or WEBM." }, 400);
+  if (!daveOp) return json({ error: "Unsupported format. Only verified MP3 downloads are available." }, 400);
   const videoId = params.get("videoId") || params.get("url");
   let S;
   try {

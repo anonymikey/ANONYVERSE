@@ -15,11 +15,12 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
   - `search`: `/api/search?keyword={q}&page={page}&perPage=40&subjectType=0`
   - `detail`: `/api/detail?subjectId={id}`
   - `upcoming`: `/api/coming-soon`
-  - `music-search`: `/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6`
+  - `music-search`: `/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6` (successful responses are cached server-side for 60 seconds per query)
 - Live verification: search and detail were verified with `Avatar`; the platform router returned XCasper items, including title, year, rating, poster, and cast data.
 - Music verification: `/api/music/search` and `/api/music/detail` returned Music metadata and artwork for `Tems`.
 - Playback status: **guarded and disabled**. XCasper `/api/play`, `/api/bff/stream`, `/api/play-links`, `/api/stream`, and `/api/captions` currently return HTTP 403 with `Access denied. Automated requests are not allowed.` Movie, sports, and music playback operations are intentionally not mapped, so failed XCasper upstreams cannot add unnecessary playback latency. Re-enable only after the provider returns a playable URL or a verified range-capable stream.
 - XCasper `/api/music/play`, `/api/music/stream`, and the supplied `/api/music/download?subjectId=...&subjectType=6` route also returned HTTP 502 for the tested item, so direct Music streaming/download is not mapped.
+- Direct XCasper Music search was reliable in a bounded concurrent test but had variable upstream latency; the short server-side cache prevents repeated identical searches from reissuing the slow upstream request.
 
 ## Dave Tech Apis
 

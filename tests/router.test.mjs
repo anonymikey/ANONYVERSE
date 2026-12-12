@@ -26,7 +26,7 @@ const { GET: sportsDetail } = await import("../api/sports-detail.js");
 const { normSport, normAudio, normTitle, pickAudioList, pickSportList, pickChipList, fail, HttpError } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE, youtubeQuotaExhausted, blockYoutubeQuotaForToday, youtubeUnitsUsed, youtubeQuotaDay } = await import("../api/_providers.js");
 const clearYoutubeGuards = async () => kv([["DEL", "anv:yt:cool"], ["DEL", `anv:yt:blocked:${youtubeQuotaDay()}`]]);
-const { resultOf } = await import("../api/music-download.js");
+const { GET: musicDownload, resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
 const get = (p) => browse(new Request("https://anonymiketech.com/api/browse?" + p, { headers: { "x-forwarded-for": "9.9.9.9" } }));
 
@@ -369,6 +369,10 @@ test("Dave Tech downloader extraction preserves the provider's actual format", (
   assert.equal(d.url, "https://media.example/song.webm"); assert.equal(d.format, "webm"); assert.equal(d.title, "What You Need");
   assert.equal(resultOf({ result: { download_url: "https://media.example/song.mp4" } }).format, "mp4");
   assert.throws(() => resultOf({ status: true, result: { title: "Missing URL", format: "mp3" } }), /no downloadable media URL/);
+});
+test("Music downloads reject unsupported formats before provider routing", async () => {
+  const r = await musicDownload(new Request("https://anonymiketech.com/api/music-download?format=mp4&videoId=test123"));
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /only verified MP3/i);
 });
 test("XCasper search and Dave Tech trailer operations use their mapped contracts", async () => {
   const original = globalThis.fetch; const urls = [];

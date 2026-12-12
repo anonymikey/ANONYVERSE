@@ -39,6 +39,8 @@ svg{display:block;flex:none}
 .search input{width:100%;padding:.6rem 2.4rem .6rem 2.7rem;border-radius:99px;border:1px solid var(--line);background:#16161cdd;backdrop-filter:blur(10px)}
 .search svg{position:absolute;left:.9rem;top:50%;translate:0 -50%;color:var(--muted)}
 .search button{position:absolute;right:.5rem;top:50%;translate:0 -50%;background:none;border:0;color:var(--muted);padding:.3rem}
+.outage-banner{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:0 clamp(1rem,3vw,2.5rem);padding:.8rem 1rem;border:1px solid #8e3a43;border-radius:12px;background:linear-gradient(100deg,#32151b,#1a1418);color:var(--ink)}
+.outage-banner div{display:grid;gap:.15rem;min-width:0}.outage-banner strong{font-size:.9rem}.outage-banner span{color:#d7b7bd;font-size:.78rem;line-height:1.35}.outage-banner button{flex:none;border:0;border-radius:8px;background:#ffffff12;color:var(--ink);font-size:1.35rem;line-height:1;padding:.25rem .55rem}.outage-banner button:hover{background:#ffffff22}
 /* hero */
 .hero{position:relative;margin:0 clamp(1rem,3vw,2.5rem);border-radius:20px;min-height:min(62vh,480px);padding:clamp(1.2rem,5vw,3.5rem);display:flex;flex-direction:column;justify-content:flex-end;gap:.8rem;overflow:hidden;isolation:isolate;background:#14141a}
 .hero::before{content:"";position:absolute;inset:-30px;z-index:-2;background:var(--art,none) center/cover;filter:blur(30px) saturate(1.4);opacity:.55}
