@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { pickList, pickSportList, findUrl, HttpError } from "./_lib.js";
+import { pickList, pickAudioList, pickSportList, findUrl, HttpError } from "./_lib.js";
 import { kv, toObj, persistent, storeState } from "./_store.js";
 import { loadConfig, saveConfig, callProvider, assertPublicUrl, safeUrl, OPS, DOMAINS, youtubeQuotaStatus } from "./_providers.js";
 import { breaker } from "./_router.js";
@@ -8,7 +8,7 @@ const TOKEN = () => (process.env.ADMIN_TOKEN || "").trim();
 const sig = (exp) => crypto.createHmac("sha256", TOKEN()).update("anv-admin:" + exp).digest("hex");
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const tries = (globalThis.__anvTries ||= new Map());
-const PROBE = { movies: ["trending", "search"], anime: ["anime-search"], livetv: ["tv-ke", "tv-country"], sports: ["sports-live", "sports-today"], music: ["music-search"] };
+const PROBE = { movies: ["trending", "search"], anime: ["anime-search"], livetv: ["tv-ke", "tv-country"], sports: ["sports-live", "sports-today"], music: ["music-search", "music-home"] };
 const PV = { page: 1, q: "man", country: "ke", id: "1", genre: "action", category: "movies" };
 
 function authed(request) {
@@ -73,7 +73,7 @@ async function probeUrl(first, site) {
 
 async function probe(p, domain, op, request) {
   const t = Date.now();
-  try { const d = await callProvider(p, op, PV, request, 8000); return { id: p.id, domain, op, ok: true, ms: Date.now() - t, count: OPS[op]?.k === "sport" ? pickSportList(d).length : pickList(d).length }; }
+  try { const d = await callProvider(p, op, PV, request, 8000); return { id: p.id, domain, op, ok: true, ms: Date.now() - t, count: OPS[op]?.k === "sport" ? pickSportList(d).length : OPS[op]?.k === "audio" ? pickAudioList(d).length : pickList(d).length }; }
   catch (e) { return { id: p.id, domain, op, ok: false, ms: Date.now() - t, error: String(e.message).slice(0, 160), status: e.status }; }
 }
 async function ping(p, request) {

@@ -1,4 +1,4 @@
-import { json, fail, pickList, pickSportList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
+import { json, fail, pickList, pickAudioList, pickSportList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
 import { runList } from "./_router.js";
 import { OPS, callProvider, loadConfig } from "./_providers.js";
 
@@ -88,6 +88,8 @@ export async function GET(request) {
   const videoOp = ["sports-highlights", "sports-replays"].includes(p.get("s"));
   if (youtubeOp || videoOp) { op = p.get("s"); vars = { q: youtubeQuery(op, p.get("q")).slice(0, 350), pageToken: (p.get("pageToken") || "").slice(0, 200), page, date, limit: 24, offset: (page - 1) * 24 }; }
   else if (p.get("q") && p.get("s") === "music-search") { op = "music-search"; vars = { q: p.get("q").slice(0, 200), page }; }
+  else if (p.get("q") && p.get("s") === "music-suggestions") { op = "music-suggestions"; vars = { q: p.get("q").slice(0, 200) }; }
+  else if (p.get("mood") && p.get("s") === "music-mood") { op = "music-mood"; vars = { mood: slug(p.get("mood")) }; }
   else if (p.get("q")) { op = "search"; vars = { q: p.get("q").slice(0, 200), page }; }
   else if (p.get("anime")) { op = "anime-search"; vars = { q: p.get("anime").slice(0, 100) }; }
   else if (slug(p.get("genre"))) { op = "genre"; vars = { genre: p.get("genre"), page }; }
@@ -98,6 +100,7 @@ export async function GET(request) {
   if (!m || m.k === "raw") return json({ error: "Unknown section" }, 400);
   try {
     const r = await runList(request, m.d, op, vars, { accept: (d) => {
+      if (m.k === "audio") return pickAudioList(d).length > 0;
       if (m.k !== "sport") return pickList(d).length > 0;
       const candidates = youtubeOp ? youtubeItems(op, d) : pickSportList(d);
       if (op === "sports-highlights") return candidates.some((item) => { const highlight = normSport(item); return highlight.highlight && highlight.media && highlight.poster; });
@@ -105,7 +108,7 @@ export async function GET(request) {
     } });
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
-      for (const x of (m.k === "sport" ? (youtubeOp || prov.id === "youtube" ? youtubeItems(op, data) : pickSportList(data)) : pickList(data))) {
+      for (const x of (m.k === "sport" ? (youtubeOp || prov.id === "youtube" ? youtubeItems(op, data) : pickSportList(data)) : m.k === "audio" ? pickAudioList(data) : pickList(data))) {
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
         if (op === "sports-highlights" && (!it.highlight || !it.media || !it.poster)) continue;
         if (!(it.id || it.slug)) continue;

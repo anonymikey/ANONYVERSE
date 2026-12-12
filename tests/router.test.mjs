@@ -23,7 +23,7 @@ const { GET: liveTV } = await import("../api/live-tv.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
-const { normSport, normAudio, normTitle, pickSportList, fail, HttpError } = await import("../api/_lib.js");
+const { normSport, normAudio, normTitle, pickAudioList, pickSportList, fail, HttpError } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE, youtubeQuotaExhausted, blockYoutubeQuotaForToday, youtubeUnitsUsed, youtubeQuotaDay } = await import("../api/_providers.js");
 const clearYoutubeGuards = async () => kv([["DEL", "anv:yt:cool"], ["DEL", `anv:yt:blocked:${youtubeQuotaDay()}`]]);
 const { resultOf } = await import("../api/music-download.js");
@@ -158,6 +158,32 @@ test("public provider errors do not expose source names or environment variables
   assert.doesNotMatch(JSON.stringify(body), /xcasper|PROVIDER_API_KEY/i);
 });
 test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
+test("Dave Tech Music search normalizes status-envelope results into audio cards", async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async (u) => String(u).includes("obitotechapis.devs.surf/youtube/music/search")
+    ? Response.json({ status: true, result: { results: [{ type: "song", video_id: "dave-song", title: "Verified Song", artist: { name: "Artist" }, thumbnail: "https://img.example/song.jpg" }] } })
+    : new Response("{}", { status: 404 });
+  try {
+    const response = await get("s=music-search&q=Verified");
+    const body = await response.json();
+    assert.equal(response.status, 200); assert.equal(body.items[0].id, "dave-song"); assert.equal(body.items[0].artist, "Artist"); assert.equal(body.items[0].p, "davetech");
+  } finally { globalThis.fetch = old; }
+});
+test("Dave Tech Music shelves flatten nested sections into audio cards", async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async (u) => String(u).includes("obitotechapis.devs.surf/youtube/music/home")
+    ? Response.json({ status: true, result: { sections: [{ title: "Made for you", contents: [{ type: "song", video_id: "shelf-1", title: "Shelf Song", artist: { name: "Shelf Artist" } }] }] } })
+    : new Response("{}", { status: 404 });
+  try {
+    const response = await get("s=music-home");
+    const body = await response.json();
+    assert.equal(response.status, 200); assert.deepEqual(body.items.map((x) => x.id), ["shelf-1"]); assert.equal(body.kind, "audio");
+  } finally { globalThis.fetch = old; }
+});
+test("Dave Tech raw Music metadata routes remain mapped and yta is not resurrected", async () => {
+  assert.match(DAVETECH.ops["music-lyrics"], /youtube\/music\/lyrics/); assert.match(DAVETECH.ops["music-next"], /youtube\/music\/next/); assert.match(DAVETECH.ops["music-download-mp3"], /downloader\/ytmp3/); assert.equal(DAVETECH.ops["music-download-mp4"], undefined); assert.equal(DAVETECH.ops["music-download-audio"], undefined);
+  await assert.rejects(() => callProvider(DAVETECH, "music-download-audio", { url: "https://youtu.be/test" }, new Request("https://anonymiketech.com")), (e) => e.status === 501);
+});
 test("sports detail route allows page-only news and league standings IDs", async () => {
   const news = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-news&page=1"));
   const table = await sportsDetail(new Request("https://anonymiketech.com/api/sports-detail?op=sports-league-standings&id=league-1"));

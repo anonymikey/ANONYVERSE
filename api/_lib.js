@@ -23,6 +23,14 @@ export function pickList(d, depth = 0) {
   }
   return [];
 }
+export function pickAudioList(d, out = [], depth = 0) {
+  if (d == null || depth > 7) return out;
+  if (Array.isArray(d)) { for (const x of d) pickAudioList(x, out, depth + 1); return out; }
+  if (typeof d !== "object") return out;
+  if ((d.video_id || d.videoId || d.type === "song") && (d.title || d.name)) out.push(d);
+  for (const [k, v] of Object.entries(d)) if (["sections", "shelves", "contents", "items", "results", "suggestions", "data", "result"].includes(k)) pickAudioList(v, out, depth + 1);
+  return out;
+}
 export function pickSportList(d, depth = 0) {
   if (depth > 5 || d == null) return [];
   if (Array.isArray(d)) {

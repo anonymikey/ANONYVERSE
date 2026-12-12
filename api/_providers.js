@@ -40,7 +40,11 @@ export const OPS = {
   "goal-results": O("sports", "raw", "limit, offset"), "goal-results-stats": O("sports", "raw"), "goal-results-high-scoring": O("sports", "raw", "limit, offset"), "goal-results-date": O("sports", "raw", "date"), "goal-results-league": O("sports", "raw", "id, limit, offset"), "goal-results-team": O("sports", "raw", "id, limit, offset"),
   "goal-videos": O("sports", "raw", "limit, offset"), "goal-videos-match": O("sports", "raw", "id"), "goal-videos-league": O("sports", "raw", "id, limit, offset"), "goal-videos-date": O("sports", "raw", "date"), "goal-news": O("sports", "raw", "limit, offset"), "goal-news-team": O("sports", "raw", "id, limit, offset"), "goal-news-league": O("sports", "raw", "id, limit, offset"), "goal-news-match": O("sports", "raw", "id, limit, offset"),
   "trailer-search": O("movies", "raw", "q"),
-  "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
+  "music-search": O("music", "audio", "q, page"), "music-suggestions": O("music", "audio", "q"),
+  "music-home": O("music", "audio"), "music-explore": O("music", "audio"), "music-charts": O("music", "audio"), "music-new-releases": O("music", "audio"),
+  "music-moods": O("music", "chips"), "music-mood": O("music", "audio", "mood"),
+  "music-song": O("music", "raw", "id"), "music-next": O("music", "raw", "id"), "music-lyrics": O("music", "raw", "id"), "music-lyrics-search": O("music", "raw", "q"),
+  "music-stream": O("music", "raw", "id"),
   "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"),
 };
 
@@ -50,7 +54,11 @@ export const DAVETECH = {
   ops: {
     "trailer-search": "/api/search?q={q}%20trailer&type=video&limit=1",
     "music-search": "/youtube/music/search?q={q}&type=songs&limit=20",
-    "music-download-mp3": "/downloader/ytmp3?url={url}", "music-download-mp4": "/downloader/ytmp4?url={url}", "music-download-audio": "/downloader/yta?url={url}",
+    "music-suggestions": "/youtube/music/suggestions?q={q}",
+    "music-home": "/youtube/music/home", "music-explore": "/youtube/music/explore", "music-charts": "/youtube/music/charts", "music-new-releases": "/youtube/music/new-releases",
+    "music-moods": "/youtube/music/moods", "music-mood": "/youtube/music/moods/{mood}",
+    "music-song": "/youtube/music/song/{id}", "music-next": "/youtube/music/next/{id}", "music-lyrics": "/youtube/music/lyrics/{id}", "music-lyrics-search": "/search/lyrics?q={q}",
+    "music-download-mp3": "/downloader/ytmp3?url={url}",
   },
 };
 
