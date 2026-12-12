@@ -133,7 +133,8 @@ async function handle(request) {
       if (!p || !OPS[body.op]) return no({ error: "Unknown provider or operation" }, 400);
       const vars = { ...PV, ...(body.vars || {}) }, t = Date.now();
       try {
-        const d = await callProvider(p, body.op, vars, request, 10000), list = pickList(d);
+        const d = await callProvider(p, body.op, vars, request, 10000);
+        const kind = OPS[body.op]?.k, list = kind === "sport" ? pickSportList(d) : kind === "audio" ? pickAudioList(d) : pickList(d);
         const f = list[0] || {}; return no({ ok: true, ms: Date.now() - t, url: safeUrl(p, body.op, vars), count: list.length, firstId: f.contentId ?? f.subjectId ?? f.id ?? null, firstTitle: f.title ?? f.name ?? null, topKeys: Object.keys(d || {}).slice(0, 20), sample: JSON.stringify(list[0] ?? d, null, 1).slice(0, 1800) });
       } catch (e) { return no({ ok: false, ms: Date.now() - t, url: safeUrl(p, body.op, vars), error: e.message, status: e.status }); }
     }

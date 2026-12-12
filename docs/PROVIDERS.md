@@ -38,6 +38,8 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
   - `/youtube/music/song/xukbqwRuN5w`, `/youtube/music/next/xukbqwRuN5w`, and `/youtube/music/lyrics/xukbqwRuN5w` returned successful metadata/queue/lyrics payloads.
   - `/api/search?q=Avatar%20trailer&type=video&limit=1` returned the official YouTube video ID `5PSNL1qE6VY`.
 - Music cards use the returned YouTube video ID in a verified YouTube embed. The frontend gives Music its own search, My Music library, queue, repeat, autoplay, artist suggestions, and now-playing controls instead of mixing tracks into the movie/show watch list. This avoids presenting an unverified direct audio URL as playable media.
+- Music chart and album/playlist shelf items are normalized to official YouTube playlist embeds. Mood and genre link shelves are normalized to usable browse chips instead of being reported as empty.
+- The loader discards the retired `movies/trending` MediaFire mapping and the invalid `sports/sports-today` Wikipedia mapping if either remains in older persisted admin state.
 - `/downloader/ytmp3` returned `status: true` for a verified YouTube URL, but the actual returned format was `webm`; ANONYVERSE displays the provider-reported format and never renames it to MP3. `/downloader/yta` returned HTTP 404 on the same verification pass and is not mapped. Download URLs remain subject to signed-URL and browser-download validation.
 - The app does not convert or rename YouTube embeds into MP3, MP4, M4A, or WEBM files.
 - Deliberately excluded: downloader/converter routes, scraped Spotify tokens, NSFW, stalker, proxy, and social-download categories.

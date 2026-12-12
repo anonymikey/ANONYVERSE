@@ -337,6 +337,8 @@ export async function loadConfig(force) {
     const saved = st.providers?.[id] || {};
     const persistedOps = id === "xcasper"
       ? Object.fromEntries(Object.entries(saved.ops || {}).filter(([op]) => Object.prototype.hasOwnProperty.call(preset.ops, op)))
+      : id === "davetech"
+        ? Object.fromEntries(Object.entries(saved.ops || {}).filter(([op]) => !["trending", "sports-today"].includes(op)))
       : (saved.ops || {});
     // XCasper is pinned to the currently verified v2 host; stale Redis state must not
     // silently bring back the retired hostname or unverified playback templates.
@@ -368,6 +370,7 @@ async function cleanProvider(id, r) {
       if (!s || !OPS[op] || !/^\/[^\s]{0,299}$/.test(s)) continue;
       // XCasper playback is deliberately guarded; never resurrect a legacy stream mapping from Redis.
       if (id === "xcasper" && !preset.ops[op]) continue;
+      if (id === "davetech" && ["trending", "sports-today"].includes(op)) continue;
       ops[op] = s;
     }
     return { enabled: r.enabled !== false, ops };

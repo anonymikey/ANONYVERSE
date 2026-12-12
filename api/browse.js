@@ -1,9 +1,9 @@
-import { json, fail, pickList, pickAudioList, pickSportList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
+import { json, fail, pickList, pickChipList, pickAudioList, pickSportList, normTitle, normAudio, normChannel, normSport, nameOf, slugify, limited } from "./_lib.js";
 import { runList } from "./_router.js";
 import { OPS, callProvider, loadConfig } from "./_providers.js";
 
 const slug = (v) => (/^[\w.-]{1,80}$/.test(v || "") ? v : null);
-const chip = (x) => (typeof x === "string" ? { name: x, slug: slugify(x) } : { name: nameOf(x) || x.label, slug: x.slug ?? x.code ?? x.id ?? x.path });
+const chip = (x) => (typeof x === "string" ? { name: x, slug: slugify(x) } : { name: nameOf(x) || x.label, slug: x.slug ?? x.code ?? x.id ?? x.path ?? slugify(nameOf(x) || x.label) });
 const trustedFootballChannel = (title) => {
   const s = String(title || "").toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ").trim();
   return /^(premier league|sky sports football|sky sports|the fa|uefa champions league|uefa europa league)$/.test(s)
@@ -41,7 +41,7 @@ const sportsVideoScore = (op, item) => {
   const published = videoPublished(item), ageHours = published ? Math.max(0, (Date.now() - published) / 3600000) : 24 * 21;
   let score = Math.max(0, 120 - ageHours * 2.2); // freshness, spent after about two and a half days
   if (trustedFootballChannel(s.channelTitle)) score += 55; // official broadcaster or club channel
-  if (EXTENDED_CUT.test(text)) score += 16;
+  if (EXTENDED_CUT.test(text)) score += 42;
   const competition = BIG_COMPETITIONS.find(([pattern]) => pattern.test(text));
   if (competition) score += competition[1];
   if (BIG_CLUBS.test(text)) score += 12;
@@ -101,6 +101,7 @@ export async function GET(request) {
   try {
     const r = await runList(request, m.d, op, vars, { accept: (d) => {
       if (m.k === "audio") return pickAudioList(d).length > 0;
+      if (m.k === "chips") return pickChipList(d).length > 0;
       if (m.k !== "sport") return pickList(d).length > 0;
       const candidates = youtubeOp ? youtubeItems(op, d) : pickSportList(d);
       if (op === "sports-highlights") return candidates.some((item) => { const highlight = normSport(item); return highlight.highlight && highlight.media && highlight.poster; });
@@ -108,7 +109,7 @@ export async function GET(request) {
     } });
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
-      for (const x of (m.k === "sport" ? (youtubeOp || prov.id === "youtube" ? youtubeItems(op, data) : pickSportList(data)) : m.k === "audio" ? pickAudioList(data) : pickList(data))) {
+      for (const x of (m.k === "sport" ? (youtubeOp || prov.id === "youtube" ? youtubeItems(op, data) : pickSportList(data)) : m.k === "audio" ? pickAudioList(data) : m.k === "chips" ? pickChipList(data) : pickList(data))) {
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
         if (op === "sports-highlights" && (!it.highlight || !it.media || !it.poster)) continue;
         if (!(it.id || it.slug)) continue;

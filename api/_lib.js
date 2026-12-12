@@ -23,11 +23,19 @@ export function pickList(d, depth = 0) {
   }
   return [];
 }
+export function pickChipList(d, out = [], depth = 0) {
+  if (d == null || depth > 7) return out;
+  if (Array.isArray(d)) { for (const x of d) pickChipList(x, out, depth + 1); return out; }
+  if (typeof d !== "object") return out;
+  if ((d.name || d.title) && (d.slug || d.id || d.code || d.browseId || d.params || d.path)) out.push(d);
+  for (const [k, v] of Object.entries(d)) if (["shelves", "sections", "items", "results", "data", "result", "links"].includes(k)) pickChipList(v, out, depth + 1);
+  return out;
+}
 export function pickAudioList(d, out = [], depth = 0) {
   if (d == null || depth > 7) return out;
   if (Array.isArray(d)) { for (const x of d) pickAudioList(x, out, depth + 1); return out; }
   if (typeof d !== "object") return out;
-  if ((d.video_id || d.videoId || d.type === "song") && (d.title || d.name)) out.push(d);
+  if (((d.video_id || d.videoId || d.type === "song") || /^(playlist|album)$/i.test(String(d.type || ""))) && (d.title || d.name)) out.push(d);
   for (const [k, v] of Object.entries(d)) if (["sections", "shelves", "contents", "items", "results", "suggestions", "data", "result"].includes(k)) pickAudioList(v, out, depth + 1);
   return out;
 }
@@ -74,10 +82,12 @@ export function normAudio(x, provider = "") {
   const id = String(x.video_id ?? x.videoId ?? x.subjectId ?? x.id ?? "");
   const poster = img(x.thumbnail ?? x.cover ?? x.image ?? x.poster);
   const source = x.audioUrl ?? x.streamUrl ?? x.downloadUrl ?? (typeof x.url === "string" && !/youtube\.com|youtu\.be/i.test(x.url) ? x.url : "");
+  const playlistId = String(x.playlist_id ?? x.playlistId ?? (/^(playlist|album)$/i.test(String(x.type || "")) ? id : ""));
+  const media = x.media || (x.video_id ? `https://www.youtube.com/embed/${encodeURIComponent(x.video_id)}?autoplay=1&rel=0` : playlistId ? `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(playlistId)}&autoplay=1&rel=0` : "");
   return {
     k: "audio", id, title: x.title ?? x.name ?? "Untitled track", year: String(x.releaseDate ?? x.year ?? "").slice(0, 4),
     poster, type: "audio", artist: nameOf(x.artist) || String(x.channel ?? ""), source,
-    media: x.media || (x.video_id ? `https://www.youtube.com/embed/${encodeURIComponent(x.video_id)}?autoplay=1&rel=0` : ""), p: provider,
+    media, playlist: Boolean(playlistId), p: provider,
   };
 }
 export function normChannel(x, k, country) {

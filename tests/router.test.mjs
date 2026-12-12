@@ -23,7 +23,7 @@ const { GET: liveTV } = await import("../api/live-tv.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
-const { normSport, normAudio, normTitle, pickAudioList, pickSportList, fail, HttpError } = await import("../api/_lib.js");
+const { normSport, normAudio, normTitle, pickAudioList, pickSportList, pickChipList, fail, HttpError } = await import("../api/_lib.js");
 const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE, youtubeQuotaExhausted, blockYoutubeQuotaForToday, youtubeUnitsUsed, youtubeQuotaDay } = await import("../api/_providers.js");
 const clearYoutubeGuards = async () => kv([["DEL", "anv:yt:cool"], ["DEL", `anv:yt:blocked:${youtubeQuotaDay()}`]]);
 const { resultOf } = await import("../api/music-download.js");
@@ -178,6 +178,21 @@ test("Dave Tech Music shelves flatten nested sections into audio cards", async (
     const response = await get("s=music-home");
     const body = await response.json();
     assert.equal(response.status, 200); assert.deepEqual(body.items.map((x) => x.id), ["shelf-1"]); assert.equal(body.kind, "audio");
+  } finally { globalThis.fetch = old; }
+});
+test("Dave Tech Music charts expose playlist cards and moods expose usable chips", async () => {
+  const old = globalThis.fetch;
+  globalThis.fetch = async (u) => {
+    const target = String(u);
+    if (target.includes("/youtube/music/charts")) return Response.json({ status: true, result: { shelves: [{ items: [{ type: "playlist", id: "VLchart", title: "Top chart", thumbnail: "https://img.example/chart.jpg" }] }] } });
+    if (target.includes("/youtube/music/moods")) return Response.json({ status: true, result: { shelves: [{ items: [{ type: "link", name: "Chill", browseId: "FEmood" }] }] } });
+    return new Response("{}", { status: 404 });
+  };
+  try {
+    const charts = await (await get("s=music-charts")).json();
+    const moods = await (await get("s=music-moods")).json();
+    assert.equal(charts.items[0].id, "VLchart"); assert.match(charts.items[0].media, /videoseries\?list=VLchart/);
+    assert.deepEqual(moods.items, [{ name: "Chill", slug: "chill", p: "davetech" }]);
   } finally { globalThis.fetch = old; }
 });
 test("Dave Tech raw Music metadata routes remain mapped and yta is not resurrected", async () => {
@@ -413,6 +428,12 @@ test("admin saves keep XCasper playback guarded", async () => {
   assert.equal(cfg.providers.xcasper.ops.stream, undefined);
   assert.equal(cfg.providers.xcasper.base, "https://movieapi.xspace-tech.eu.cc");
   assert.equal(cfg.providers.xcasper.check, "success");
+});
+test("stale Dave Tech mappings are removed from loaded provider state", async () => {
+  await kv([["SET", "anv:cfg", JSON.stringify({ providers: { davetech: { enabled: true, ops: { trending: "/downloader/mediafire?url={url}", "sports-today": "/information/wikipedia?q={q}", "music-search": "/youtube/music/search?q={q}" } } }, domains: {} })]]);
+  const cfg = await loadConfig(true);
+  assert.equal(cfg.providers.davetech.ops.trending, undefined); assert.equal(cfg.providers.davetech.ops["sports-today"], undefined);
+  assert.equal(cfg.providers.davetech.ops["music-search"], "/youtube/music/search?q={q}");
 });
 test("admin needs a token and a CSRF header", async () => {
   assert.equal((await admin.GET(new Request("https://x/api/admin?a=state"))).status, 401);
