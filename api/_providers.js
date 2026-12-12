@@ -110,6 +110,7 @@ export const YOUTUBE = {
 };
 
 const BUILTINS = { davetech: DAVETECH, xcasper: XCASPER, goalapi: GOALAPI, youtube: YOUTUBE };
+const validCustomBase = (base) => { try { const u = new URL(String(base || "")); return u.protocol === "https:" && !!u.hostname; } catch { return false; } };
 
 /* ---- URL templates: {var} placeholders; a query pair is dropped when its variable is empty ---- */
 export function fill(tpl, vars) {
@@ -353,6 +354,12 @@ export async function loadConfig(force) {
     st = { ...st, providers, domains };
     try { await kv([["SET", "anv:cfg", JSON.stringify(st)]]); } catch {}
   }
+  const invalidCustom = Object.entries(st.providers || {}).some(([id, p]) => !BUILTINS[id] && id !== "framex" && !validCustomBase(p?.base));
+  if (invalidCustom) {
+    const providers = Object.fromEntries(Object.entries(st.providers || {}).filter(([id, p]) => BUILTINS[id] || id === "framex" || validCustomBase(p?.base)));
+    st = { ...st, providers };
+    try { await kv([["SET", "anv:cfg", JSON.stringify(st)]]); } catch {}
+  }
   const providers = {};
   for (const [id, preset] of Object.entries(BUILTINS)) {
     const saved = st.providers?.[id] || {};
@@ -368,7 +375,7 @@ export async function loadConfig(force) {
       enabled: saved.enabled !== false,
     };
   }
-  for (const [id, p] of Object.entries(st.providers || {})) if (!BUILTINS[id] && id !== "framex") providers[id] = { ...p, id };
+  for (const [id, p] of Object.entries(st.providers || {})) if (!BUILTINS[id] && id !== "framex" && validCustomBase(p?.base)) providers[id] = { ...p, id };
   const domains = {};
   for (const d of DOMAINS) {
     const s = st.domains?.[d] || {};
