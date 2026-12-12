@@ -92,7 +92,7 @@ export const GOALAPI = {
     "goal-coaches": "/coaches?search={q}&country={country}&limit={limit}&offset={offset}", "goal-coach-search": "/coaches/search?q={q}", "goal-coach-country": "/coaches/country/{country}", "goal-coach-team": "/coaches/team/{id}", "goal-coach-detail": "/coaches/{id}",
     "goal-h2h-direct": "/h2h/{team1Id}/{team2Id}/direct", "goal-h2h-stats": "/h2h/{team1Id}/{team2Id}/stats",
     "goal-results": "/results?limit={limit}&offset={offset}", "goal-results-stats": "/results/stats", "goal-results-high-scoring": "/results/high-scoring?limit={limit}&offset={offset}", "goal-results-date": "/results/date/{date}", "goal-results-league": "/results/league/{id}?limit={limit}&offset={offset}", "goal-results-team": "/results/team/{id}?limit={limit}&offset={offset}",
-    "goal-videos": "/videos?limit={limit}&offset={offset}", "goal-videos-match": "/videos/match/{id}", "goal-videos-league": "/videos/league/{id}?limit={limit}&offset={offset}", "goal-videos-date": "/videos/date/{date}", "goal-news": "/news?limit={limit}&offset={offset}", "goal-news-team": "/news/team/{id}?limit={limit}&offset={offset}", "goal-news-league": "/news/league/{id}?limit={limit}&offset={offset}", "goal-news-match": "/news/match/{id}?limit={limit}&offset={offset}",
+    "goal-videos": "/videos?limit={limit}&offset={offset}", "goal-videos-match": "/videos/match/{id}", "goal-videos-league": "/videos/league/{id}?limit={limit}&offset={offset}", "goal-videos-date": "/videos/date/{date}",
   },
 };
 
