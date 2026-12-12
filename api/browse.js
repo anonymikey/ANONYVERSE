@@ -110,6 +110,9 @@ export async function GET(request) {
     const items = [], seen = new Set();
     for (const { p: prov, data } of r.results) {
       for (const x of (m.k === "sport" ? (youtubeOp || prov.id === "youtube" ? youtubeItems(op, data) : pickSportList(data)) : m.k === "audio" ? pickAudioList(data) : m.k === "chips" ? pickChipList(data) : pickList(data))) {
+        const type = String(x?.subjectType ?? x?.type ?? "").toLowerCase();
+        if (op === "latest-movies" && type && !["1", "movie", "film"].includes(type)) continue;
+        if (op === "latest-series" && type && !["2", "tv", "series", "show"].includes(type)) continue;
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
         if (op === "sports-highlights" && (!it.highlight || !it.media || !it.poster)) continue;
         if (!(it.id || it.slug)) continue;
