@@ -83,7 +83,7 @@ export const GOALAPI = {
   ops: {
     "sports-live": "/fixtures/live", "sports-today": "/fixtures?from={date}&to={date}&limit=100&offset=0", "sports-fixtures": "/fixtures/date/{date}", "sports-live-schedule": "/fixtures/date/{date}",
     "sports-highlights": "/videos?limit={limit}&offset={offset}", "sports-highlights-banner-feed": "/videos?limit={limit}&offset={offset}", "sports-leagues": "/leagues?limit={limit}&offset={offset}", "sports-results-today": "/results/today", "sports-results-yesterday": "/results/yesterday",
-    "sports-match-detail": "/fixtures/{id}", "sports-match-stats": "/fixtures/{id}/statistics", "sports-match-events": "/fixtures/{id}/events", "sports-match-lineup": "/fixtures/{id}/lineups", "sports-match-head2head": "/h2h/{team1Id}/{team2Id}", "sports-match-flow": "/fixtures/{id}/events", "sports-match-highlights": "/videos/match/{id}", "sports-league-standings": "/leagues/{id}/standings", "sports-standings": "/standings/{id}", "sports-news": "/news?limit={limit}&offset={offset}",
+    "sports-match-detail": "/fixtures/{id}", "sports-match-stats": "/fixtures/{id}/statistics", "sports-match-events": "/fixtures/{id}/events", "sports-match-lineup": "/fixtures/{id}/lineups", "sports-match-head2head": "/h2h/{team1Id}/{team2Id}", "sports-match-flow": "/fixtures/{id}/events", "sports-match-highlights": "/videos/match/{id}", "sports-league-standings": "/leagues/{id}/standings", "sports-standings": "/standings/{id}",
     "goal-countries": "/countries", "goal-country-detail": "/countries/{id}", "goal-country-leagues": "/countries/{id}/leagues", "goal-leagues": "/leagues?search={q}&countryId={countryId}&season={season}&limit={limit}&offset={offset}",  "goal-league-detail": "/leagues/{id}", "goal-league-teams": "/leagues/{id}/teams", "goal-league-fixtures": "/leagues/{id}/fixtures?from={from}&to={to}&limit={limit}&offset={offset}", "goal-league-scorers": "/leagues/{id}/top-scorers",
     "goal-teams": "/teams?search={q}&leagueId={leagueId}&country={country}&limit={limit}&offset={offset}", "goal-team-detail": "/teams/{id}", "goal-team-players": "/teams/{id}/players", "goal-team-fixtures": "/teams/{id}/fixtures?limit={limit}&offset={offset}", "goal-team-results": "/teams/{id}/results?limit={limit}&offset={offset}", "goal-team-stats": "/teams/{id}/statistics", "goal-team-upcoming": "/teams/{id}/upcoming",
     "goal-fixtures": "/fixtures?from={from}&to={to}&leagueId={leagueId}&teamId={teamId}&status={status}&limit={limit}&offset={offset}", "goal-fixtures-date": "/fixtures/date/{date}", "goal-fixture-cards": "/fixtures/{id}/cards", "goal-fixture-subs": "/fixtures/{id}/substitutions", "goal-fixture-commentary": "/fixtures/{id}/commentary",
@@ -363,7 +363,7 @@ export async function loadConfig(force) {
   const providers = {};
   for (const [id, preset] of Object.entries(BUILTINS)) {
     const saved = st.providers?.[id] || {};
-    const persistedOps = ["xcasper", "davetech"].includes(id)
+    const persistedOps = ["xcasper", "davetech", "goalapi"].includes(id)
       ? Object.fromEntries(Object.entries(saved.ops || {}).filter(([op]) => Object.prototype.hasOwnProperty.call(preset.ops, op)))
       : (saved.ops || {});
     // XCasper is pinned to the currently verified v2 host; stale Redis state must not
@@ -396,7 +396,7 @@ async function cleanProvider(id, r) {
       if (!s || !OPS[op] || !/^\/[^\s]{0,299}$/.test(s)) continue;
       // XCasper playback is deliberately guarded; never resurrect a legacy stream mapping from Redis.
       if (id === "xcasper" && !preset.ops[op]) continue;
-      if (["xcasper", "davetech"].includes(id) && !preset.ops[op]) continue;
+      if (["xcasper", "davetech", "goalapi"].includes(id) && !preset.ops[op]) continue;
       ops[op] = s;
     }
     return { enabled: r.enabled !== false, ops };
