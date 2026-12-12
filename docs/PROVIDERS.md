@@ -43,6 +43,7 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
 - The loader discards the retired `movies/trending` MediaFire mapping and the invalid `sports/sports-today` Wikipedia mapping if either remains in older persisted admin state.
 - `/downloader/ytmp3` returned `status: true` for a verified YouTube URL, but the actual returned format was `webm`; ANONYVERSE displays the provider-reported format and never renames it to MP3. `/downloader/yta` returned HTTP 404 on the same verification pass and is not mapped. Download URLs remain subject to signed-URL and browser-download validation.
 - The app does not convert or rename YouTube embeds into MP3, MP4, M4A, or WEBM files.
+- Dave Tech is not a movie or live-sports playback source. Its OpenAPI catalog includes `/stream/video/:id`, `/stream/audio/:id`, `/downloader/ytv`, and related YouTube resolver routes, but the tested video route did not return a verified playback response and the downloader routes return downloads rather than a stable playback contract. These routes are deliberately excluded from `stream`, `sports-stream`, and `sports-live-stream` mappings. A future mapping requires a licensed source plus an end-to-end verified HLS, MP4, or official embeddable response.
 - Deliberately excluded: downloader/converter routes, scraped Spotify tokens, NSFW, stalker, proxy, and social-download categories.
 
 ## Routing defaults
