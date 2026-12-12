@@ -35,7 +35,7 @@ export function pickAudioList(d, out = [], depth = 0) {
   if (d == null || depth > 7) return out;
   if (Array.isArray(d)) { for (const x of d) pickAudioList(x, out, depth + 1); return out; }
   if (typeof d !== "object") return out;
-  if (((d.video_id || d.videoId || d.type === "song") || /^(playlist|album)$/i.test(String(d.type || ""))) && (d.title || d.name)) out.push(d);
+  if (((d.video_id || d.videoId || d.type === "song" || String(d.subjectType) === "6") || /^(playlist|album)$/i.test(String(d.type || ""))) && (d.title || d.name)) out.push(d);
   for (const [k, v] of Object.entries(d)) if (["sections", "shelves", "contents", "items", "results", "suggestions", "data", "result"].includes(k)) pickAudioList(v, out, depth + 1);
   return out;
 }

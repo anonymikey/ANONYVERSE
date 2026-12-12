@@ -333,6 +333,21 @@ test("music browse normalizes Dave Tech YouTube results as playable audio cards"
   assert.equal(normAudio({ id: "song2", title: "Song Two", url: "https://media.example/song.mp3" }).source, "https://media.example/song.mp3");
   globalThis.fetch = original;
 });
+test("XCasper Music search normalizes subjectType 6 results with the verified page contract", async () => {
+  const original = globalThis.fetch, urls = [];
+  globalThis.fetch = async (u) => {
+    const target = String(u); urls.push(target);
+    return target.includes("movieapi.xspace-tech.eu.cc/api/music/search")
+      ? Response.json({ success: true, data: { pager: { page: 1, perPage: 40 }, items: [{ subjectId: "xc-song", subjectType: 6, title: "XCasper Song", cover: { url: "https://img.example/xc.jpg" } }] } })
+      : new Response("{}", { status: 404 });
+  };
+  try {
+    const r = await (await browse(new Request("https://anonymiketech.com/api/browse?s=music-search&q=Tems&page=1"))).json();
+    assert.equal(r.items[0].id, "xc-song"); assert.equal(r.items[0].p, "xcasper");
+    const xcasperUrl = urls.find((url) => url.includes("movieapi.xspace-tech.eu.cc/api/music/search"));
+    assert.match(xcasperUrl, /keyword=Tems/); assert.match(xcasperUrl, /page=1/); assert.match(xcasperUrl, /subjectType=6/);
+  } finally { globalThis.fetch = original; }
+});
 test("trailer endpoint returns a Dave Tech YouTube embed", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async () => Response.json({ status: true, result: { results: [{ video_id: "trailer1", title: "Movie Trailer", thumbnail: "https://img.example/t.jpg" }] } });
@@ -430,9 +445,10 @@ test("admin saves keep XCasper playback guarded", async () => {
   assert.equal(cfg.providers.xcasper.check, "success");
 });
 test("stale Dave Tech mappings are removed from loaded provider state", async () => {
-  await kv([["SET", "anv:cfg", JSON.stringify({ providers: { davetech: { enabled: true, ops: { trending: "/downloader/mediafire?url={url}", "sports-today": "/information/wikipedia?q={q}", "music-search": "/youtube/music/search?q={q}" } } }, domains: {} })]]);
+  await kv([["SET", "anv:cfg", JSON.stringify({ providers: { davetech: { enabled: true, ops: { trending: "/downloader/mediafire?url={url}", "sports-today": "/information/wikipedia?q={q}", "music-search": "/youtube/music/search?q={q}", "music-download-mp4": "/downloader/ytmp4?url={url}", "music-download-audio": "/downloader/yta?url={url}" } } }, domains: {} })]]);
   const cfg = await loadConfig(true);
   assert.equal(cfg.providers.davetech.ops.trending, undefined); assert.equal(cfg.providers.davetech.ops["sports-today"], undefined);
+  assert.equal(cfg.providers.davetech.ops["music-download-mp4"], undefined); assert.equal(cfg.providers.davetech.ops["music-download-audio"], undefined);
   assert.equal(cfg.providers.davetech.ops["music-search"], "/youtube/music/search?q={q}");
 });
 test("admin needs a token and a CSRF header", async () => {
