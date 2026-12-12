@@ -2,16 +2,9 @@
 
 ANONYVERSE keeps provider credentials server-side and routes catalogue requests through the provider router. A provider must return a successful HTTP response and, where documented, a successful application-level envelope before its result is accepted.
 
-## FRAMEX
-
-- Base: `https://framex.wolvarex.com/api`
-- Authentication: `X-API-Key` from `FRAMEX_API_KEY`
-- Role: primary movies, shows, anime, live TV, sports, and playback provider
-- Playback: enabled through the existing signed URL flow. Signed URLs are not cached and are refreshed by the client before expiry.
-
 ## XCasper
 
-- Base: `https://movieapi.xcasper.space`
+- Base: `https://movieapi.xspace-tech.eu.cc`
 - Authentication: none
 - Application envelope: `success: true` is required
 - Request compatibility: calls send a browser-compatible User-Agent because requests without one currently receive HTTP 403 from the provider.
@@ -21,10 +14,11 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
   - `popular-series`: `/api/trending?page={page}&perPage=40`
   - `search`: `/api/search?keyword={q}&page={page}&perPage=40&subjectType=0`
   - `detail`: `/api/detail?subjectId={id}`
+  - `upcoming`: `/api/coming-soon`
   - `music-search`: `/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6`
 - Live verification: search and detail were verified with `Avatar`; the platform router returned XCasper items, including title, year, rating, poster, and cast data.
 - Music verification: `/api/music/search` and `/api/music/detail` returned Music metadata and artwork for `Tems`.
-- Playback status: **guarded and disabled**. XCasper `/api/play` and `/api/bff/stream` currently return HTTP 502 with `fetch failed` for the tested movie. The stream operation is intentionally not mapped, so a failed XCasper upstream cannot add latency to FRAMEX playback failover. Re-enable only after the provider returns a playable URL or a verified range-capable stream.
+- Playback status: **guarded and disabled**. XCasper `/api/play`, `/api/bff/stream`, `/api/play-links`, `/api/stream`, and `/api/captions` currently return HTTP 403 with `Access denied. Automated requests are not allowed.` Movie, sports, and music playback operations are intentionally not mapped, so failed XCasper upstreams cannot add unnecessary playback latency. Re-enable only after the provider returns a playable URL or a verified range-capable stream.
 - XCasper `/api/music/play`, `/api/music/stream`, and the supplied `/api/music/download?subjectId=...&subjectType=6` route also returned HTTP 502 for the tested item, so direct Music streaming/download is not mapped.
 
 ## Dave Tech Apis
@@ -45,6 +39,6 @@ ANONYVERSE keeps provider credentials server-side and routes catalogue requests 
 
 ## Routing defaults
 
-FRAMEX remains the first provider for existing movie and playback operations. XCasper is available as a movie catalogue/detail and Music-catalogue fallback. Dave Tech is available for validated trailer and Music discovery. Movie/show detail dialogs render a direct HTTPS trailer supplied by XCasper when present; otherwise `/api/trailer` supplies a Dave Tech YouTube embed. The admin panel can inspect provider health, mapped operations, raw responses, and routing order.
+XCasper is available as a movie catalogue/detail and Music-catalogue fallback. Dave Tech is available for validated trailer and Music discovery. Movie/show detail dialogs render a direct HTTPS trailer supplied by XCasper when present; otherwise `/api/trailer` supplies a Dave Tech YouTube embed. The admin panel can inspect provider health, mapped operations, raw responses, and routing order.
 
 Playback URLs are probed server-side with a small range request before they are returned to the browser. HTTP error responses and JSON/HTML error documents are rejected, allowing provider failover instead of showing a misleading browser “source not supported” error. Routing dropdown changes remain local until **Save routing** is pressed; built-in provider safeguards are reapplied on every admin save.

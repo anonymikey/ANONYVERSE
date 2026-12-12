@@ -41,23 +41,7 @@ export const OPS = {
   "goal-videos": O("sports", "raw", "limit, offset"), "goal-videos-match": O("sports", "raw", "id"), "goal-videos-league": O("sports", "raw", "id, limit, offset"), "goal-videos-date": O("sports", "raw", "date"), "goal-news": O("sports", "raw", "limit, offset"), "goal-news-team": O("sports", "raw", "id, limit, offset"), "goal-news-league": O("sports", "raw", "id, limit, offset"), "goal-news-match": O("sports", "raw", "id, limit, offset"),
   "trailer-search": O("movies", "raw", "q"),
   "music-search": O("music", "audio", "q, page"), "music-stream": O("music", "raw", "id"),
-  "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"), "music-download-xcasper": O("music", "raw", "id"),
-};
-
-export const FRAMEX = {
-  id: "framex", name: "FRAMEX", builtin: true, enabled: true, base: "https://framex.wolvarex.com/api", origin: true, health: "/healthz",
-  auth: { type: "header", name: "X-API-Key", env: "FRAMEX_API_KEY" },
-  ops: {
-    trending: "/v1/movies/trending?page={page}", "popular-movies": "/v1/movies/popular?page={page}", "popular-series": "/v1/series/popular?page={page}",
-    "latest-movies": "/v1/movies/latest?page={page}", "latest-series": "/v1/series/latest?page={page}", upcoming: "/v1/movies/upcoming",
-    search: "/v1/search?q={q}&page={page}", genre: "/v1/genres/{genre}?page={page}", category: "/v1/categories/{category}?page={page}",
-    genres: "/v1/genres", categories: "/v1/categories", "detail-path": "/v1/ids/detail-path?subjectId={id}", detail: "/v1/movies/{slug}",
-    stream: "/v1/stream-url?subjectId={id}&resolution={resolution}&se={se}&ep={ep}&download={download}&lang={lang}", "stream-showbox": "/v1/proxy/sources/{id}?type={type}&season={se}&episode={ep}",
-    "anime-search": "/v1/animev2/search?q={q}&limit=30", "anime-episodes": "/v1/animev2/episodes?contentId={id}", "anime-stream": "/v1/animev2/stream?contentId={id}&episode={ep}&type={audio}",
-    "tv-ke": "/v1/channels", "tv-country": "/v1/channels-v2/channels?country={country}", countries: "/v1/channels-v2/countries",
-    "tv1-stream": "/v1/channels/{id}/stream", "tv2-stream": "/v1/channels-v2/stream?country={country}&channelId={id}",
-    "sports-live": "/v1/sports/ongoing", "sports-today": "/v1/sports/matches", "sports-replays": "/v1/sports/replays",
-  },
+  "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"),
 };
 
 export const DAVETECH = {
@@ -71,30 +55,17 @@ export const DAVETECH = {
 };
 
 export const XCASPER = {
-  id: "xcasper", name: "XCasper", builtin: true, enabled: true, base: "https://movieapi.xcasper.space", check: "success", health: "/api/trending?page=0&perPage=1",
+  id: "xcasper", name: "XCasper", builtin: true, enabled: true, base: "https://movieapi.xspace-tech.eu.cc", check: "success", health: "/api/trending?page=0&perPage=1",
   auth: { type: "none" },
   ops: {
     trending: "/api/trending?page={page}&perPage=40", "popular-movies": "/api/hot",
     "popular-series": "/api/trending?page={page}&perPage=40", search: "/api/search?keyword={q}&page={page}&perPage=40&subjectType=0",
-    detail: "/api/detail?subjectId={id}",
-    "sports-live": "/api/live", "sports-today": "/api/live/schedule", "sports-replays": "/api/sportz/replays?date={date}", "sports-highlights": "/api/sportz/highlights",
+    detail: "/api/detail?subjectId={id}", upcoming: "/api/coming-soon",
+    "sports-live": "/api/live", "sports-today": "/api/live/schedule", "sports-replays": "/api/sportz/replays?date={date}",
     "sports-home": "/api/sportz/homepage", "sports-leagues": "/api/live/leagues",
-    "sports-match-detail": "/api/sportz/match/detail?matchId={id}", "sports-match-stats": "/api/sportz/match/stats?matchId={id}",
-    "sports-match-events": "/api/sportz/match/events?matchId={id}", "sports-match-lineup": "/api/sportz/match/lineup?matchId={id}",
-    "sports-match-head2head": "/api/sportz/match/head-to-head?matchId={id}", "sports-match-flow": "/api/sportz/match/flow?matchId={id}", "sports-match-highlights": "/api/sportz/highlights?matchId={id}",
-    "sports-standings": "/api/sportz/league/standings?leagueId={id}",
-    "sports-news": "/api/sportz/news?page={page}", "sports-stream": "/api/live/stream?matchId={id}&sportType={sportType}&date={date}", "sports-live-stream": "/api/live/stream?matchId={id}&tab=live",
-    "sports-live-schedule": "/api/live/schedule?date={date}", "sports-live-leagues": "/api/live/leagues", "sports-live-resource": "/api/live/resource?url={url}",
-    "sports-mobile-leagues": "/api/live/mobile/leagues", "sports-mobile-matches": "/api/live/mobile/matches?date={date}", "sports-mobile-sub-list": "/api/live/mobile/matches/sub-list?matchId={id}",
-    "sports-mobile-range": "/api/live/mobile/matches/range?date={date}", "sports-mobile-standings": "/api/live/mobile/standings?leagueId={id}", "sports-mobile-match-detail": "/api/live/mobile/match-detail?matchId={id}",
-    "sports-mobile-match-resources": "/api/live/mobile/match-resources?matchId={id}", "sports-mobile-match-events": "/api/live/mobile/match-events?matchId={id}", "sports-mobile-match-flow": "/api/live/mobile/match-flow?matchId={id}",
-    "sports-mobile-has-new": "/api/live/mobile/match-flow/has-new?matchId={id}", "sports-mobile-news": "/api/live/mobile/news?page={page}",
-    "sports-fixtures": "/api/sportz/fixtures?date={date}", "sports-league-matches": "/api/sportz/league/matches?leagueId={id}", "sports-sportz-detail": "/api/sportz/match/detail?matchId={id}",
-    "sports-sportz-stats": "/api/sportz/match/stats?matchId={id}", "sports-sportz-events": "/api/sportz/match/events?matchId={id}", "sports-sportz-lineup": "/api/sportz/match/lineup?matchId={id}",
-    "sports-sportz-head2head": "/api/sportz/match/head-to-head?matchId={id}", "sports-sportz-flow": "/api/sportz/match/flow?matchId={id}", "sports-league-standings": "/api/sportz/league/standings?leagueId={id}",
-    "sports-highlights-banner": "/api/sportz/highlights/banner?page={page}", "sports-highlights-banner-feed": "/api/sportz/highlights/banner?sportType=football", "sports-recommendations": "/api/sportz/recommendations", "sports-sportz-news": "/api/sportz/news?page={page}",
-    "sports-replay": "/api/sportz/replay?matchId={id}", "sports-sportz-stream": "/api/sportz/stream?matchId={id}", "sports-sportz-resource": "/api/sportz/resource?url={url}",
-    "music-search": "/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6", "music-download-xcasper": "/api/music/download?subjectId={id}&subjectType=6",
+    "sports-news": "/api/sportz/news?page={page}", "sports-fixtures": "/api/sportz/fixtures?date={date}",
+    "sports-sportz-news": "/api/sportz/news?page={page}",
+    "music-search": "/api/music/search?keyword={q}&page={page}&perPage=40&subjectType=6",
   },
 };
 
@@ -130,7 +101,7 @@ export const YOUTUBE = {
   },
 };
 
-const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER, goalapi: GOALAPI, youtube: YOUTUBE };
+const BUILTINS = { davetech: DAVETECH, xcasper: XCASPER, goalapi: GOALAPI, youtube: YOUTUBE };
 
 /* ---- URL templates: {var} placeholders; a query pair is dropped when its variable is empty ---- */
 export function fill(tpl, vars) {
@@ -335,17 +306,40 @@ export async function assertPublicUrl(u) {
   return url;
 }
 
-/* ---- Config (stored in Redis, merged with built-in FRAMEX) ---- */
+/* ---- Config (stored in Redis, merged with built-in provider presets) ---- */
 let cache = null;
 export async function loadConfig(force) {
   if (!force && cache && Date.now() - cache.t < 15000) return cache.v;
   let st = {}; try { const [raw] = await kv([["GET", "anv:cfg"]]); if (raw) st = JSON.parse(raw); } catch {}
+  // Remove the retired provider from persisted admin state, including old routing references.
+  const retired = (st.providers && Object.prototype.hasOwnProperty.call(st.providers, "framex"))
+    || Object.values(st.domains || {}).some((d) => (d?.order || []).includes("framex") || d?.manual === "framex");
+  if (retired) {
+    const providers = Object.fromEntries(Object.entries(st.providers || {}).filter(([id]) => id !== "framex"));
+    const domains = Object.fromEntries(Object.entries(st.domains || {}).map(([domain, d]) => [domain, {
+      ...d,
+      order: (d?.order || []).filter((id) => id !== "framex"),
+      manual: d?.manual === "framex" ? "" : d?.manual,
+    }]));
+    st = { ...st, providers, domains };
+    try { await kv([["SET", "anv:cfg", JSON.stringify(st)]]); } catch {}
+  }
   const providers = {};
   for (const [id, preset] of Object.entries(BUILTINS)) {
     const saved = st.providers?.[id] || {};
-    providers[id] = { ...preset, ...saved, id, enabled: saved.enabled !== false, ops: { ...preset.ops, ...(saved.ops || {}) } };
+    const persistedOps = id === "xcasper"
+      ? Object.fromEntries(Object.entries(saved.ops || {}).filter(([op]) => Object.prototype.hasOwnProperty.call(preset.ops, op)))
+      : (saved.ops || {});
+    // XCasper is pinned to the currently verified v2 host; stale Redis state must not
+    // silently bring back the retired hostname or unverified playback templates.
+    providers[id] = {
+      ...preset, ...saved, id,
+      base: id === "xcasper" ? preset.base : (saved.base || preset.base),
+      ops: { ...preset.ops, ...persistedOps },
+      enabled: saved.enabled !== false,
+    };
   }
-  for (const [id, p] of Object.entries(st.providers || {})) if (!BUILTINS[id]) providers[id] = { ...p, id };
+  for (const [id, p] of Object.entries(st.providers || {})) if (!BUILTINS[id] && id !== "framex") providers[id] = { ...p, id };
   const domains = {};
   for (const d of DOMAINS) {
     const s = st.domains?.[d] || {};
@@ -357,7 +351,7 @@ export async function loadConfig(force) {
   const v = { providers, domains }; cache = { t: Date.now(), v }; return v;
 }
 async function cleanProvider(id, r) {
-  if (id === "framex") return { enabled: r.enabled !== false, ops: Object.fromEntries(Object.entries(r.ops || {}).filter(([o, t]) => OPS[o] && /^\/[^\s]{0,299}$/.test(t || "") && FRAMEX.ops[o] !== t)) };
+  if (id === "framex") throw new HttpError(400, "That provider has been retired");
   if (!/^[a-z0-9-]{2,24}$/.test(id)) throw new HttpError(400, "Provider id: 2-24 characters, a-z 0-9 and dashes");
   if (BUILTINS[id]) {
     const preset = BUILTINS[id], ops = {};
@@ -380,7 +374,6 @@ async function cleanProvider(id, r) {
 export async function saveConfig(input) {
   const ids = Object.keys(input.providers || {}); if (ids.length > 12) throw new HttpError(400, "Up to 12 providers");
   const providers = {}; for (const id of ids) providers[id] = await cleanProvider(id, input.providers[id]);
-  providers.framex ||= { enabled: true, ops: {} };
   const domains = {}; for (const d of DOMAINS) { const s = input.domains?.[d] || {}; domains[d] = { mode: ["auto", "manual", "merge"].includes(s.mode) ? s.mode : "auto", order: (s.order || []).filter((i) => providers[i]).slice(0, 12), manual: s.manual && providers[s.manual] ? s.manual : "" }; }
   await kv([["SET", "anv:cfg", JSON.stringify({ providers, domains })]]); cache = null; return loadConfig(true);
 }

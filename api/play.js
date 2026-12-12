@@ -39,7 +39,7 @@ export async function GET(request) {
   const p = new URL(request.url).searchParams, k = p.get("k"), id = p.get("id") || "", source = (p.get("source") || "").toLowerCase(), domain = KIND[k]?.[0], baseOp = KIND[k]?.[1], op = k === "sport" && p.get("live") === "1" ? "sports-live-stream" : k === "title" && source === "showbox" ? "stream-showbox" : baseOp;
   if (!op) return json({ error: "Unknown kind" }, 400);
   if (!/^[\w-]{1,64}$/.test(id)) return json({ error: "Invalid id" }, 400);
-  const pref = p.get("p") || "framex", title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4), contentType = p.get("contentType") || "";
+  const pref = (p.get("p") || "").toLowerCase(), title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4), contentType = p.get("contentType") || "";
   const skip = (p.get("skip") || "").split(",").filter(Boolean).slice(0, 6);
   const country = /^[a-z]{2}$/i.test(p.get("country") || "") ? p.get("country").toLowerCase() : undefined;
   // A live match keeps one playlist for the broadcast: skip the provider call and manifest probe while it
@@ -47,7 +47,7 @@ export async function GET(request) {
   const liveKey = op === "sports-live-stream" ? `${pref}:${id}` : "";
   if (liveKey && !skip.length) {
     const cached = await cachedLiveStream(liveKey);
-    if (cached) return json({ ...cached, provider: cached.provider || pref, matched: (cached.provider || pref) !== pref, cached: true });
+    if (cached) return json({ ...cached, provider: cached.provider || pref || "", matched: Boolean(pref && (cached.provider || pref) !== pref), cached: true });
   }
   let S, last;
   try {
@@ -55,13 +55,13 @@ export async function GET(request) {
     for (const prov of S.list) {
       try {
         let pid = id;
-        if (prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
+        if (pref && prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
         const playbackId = op === "stream-showbox" ? (p.get("slug") || pid) : pid;
         const d = await S.call(prov, op, { id: playbackId, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
-        if (prov.id !== "framex") { const probe = await verifyStream(r.url, r.type); if (probe?.type) r.type = probe.type; }
+        { const probe = await verifyStream(r.url, r.type); if (probe?.type) r.type = probe.type; }
         if (liveKey && r.type === "hls") await storeLiveStream(liveKey, { url: r.url, type: r.type, provider: prov.id });
-        return json({ ...r, provider: prov.id, matched: prov.id !== pref });
+        return json({ ...r, provider: prov.id, matched: Boolean(pref && prov.id !== pref) });
       } catch (e) { last = e; }
     }
     throw last || new HttpError(502, "No stream source could play this title");

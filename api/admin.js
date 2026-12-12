@@ -17,7 +17,14 @@ function authed(request) {
   if (!m || +m[1] < Date.now()) return false;
   return crypto.timingSafeEqual(Buffer.from(m[2], "hex"), Buffer.from(sig(+m[1]), "hex"));
 }
-const pub = (cfg) => ({ domains: cfg.domains, providers: Object.fromEntries(Object.entries(cfg.providers).map(([id, p]) => [id, { ...p, keySet: !p.auth?.env || !!process.env[p.auth.env] }])) });
+const pub = (cfg) => ({
+  domains: Object.fromEntries(Object.entries(cfg.domains).map(([domain, d]) => [domain, {
+    ...d,
+    order: (d.order || []).filter((id) => id !== "framex"),
+    manual: d.manual === "framex" ? "" : d.manual,
+  }])),
+  providers: Object.fromEntries(Object.entries(cfg.providers).filter(([id]) => id !== "framex").map(([id, p]) => [id, { ...p, keySet: !p.auth?.env || !!process.env[p.auth.env] }]))
+});
 
 function endpoints(j) {
   const out = [];

@@ -1,8 +1,7 @@
-import { json, fail, findKey, findUrl, limited, HttpError, pickList } from "./_lib.js";
+import { json, fail, findKey, findUrl, limited, HttpError } from "./_lib.js";
 import { session } from "./_router.js";
 
 const FORMATS = new Map([["mp3", "music-download-mp3"], ["mp4", "music-download-mp4"], ["m4a", "music-download-audio"], ["webm", "music-download-audio"]]);
-const X_OP = "music-download-xcasper";
 const cleanName = (s) => String(s || "ANONYVERSE Music").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "ANONYVERSE Music";
 const ext = (s) => String(s || "").toLowerCase().replace(/^\./, "").replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
 
@@ -52,51 +51,16 @@ function responseFor(media, requestedFormat, provider, probed) {
   };
 }
 
-async function tryXcasper(request, title, subjectId, requestedFormat) {
-  let searchSession, downloadSession;
-  try {
-    let id = subjectId;
-    if (!id && title) {
-      searchSession = await session(request, "music", "music-search", { prefer: "xcasper" });
-      const p = searchSession.list.find((x) => x.id === "xcasper");
-      if (!p) throw new HttpError(503, "XCasper Music search is not available");
-      const data = await searchSession.call(p, "music-search", { q: title, page: 1 });
-      const items = pickList(data).filter((x) => x && (x.subjectId || x.id));
-      const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      const exact = items.find((x) => norm(x.title || x.name) === norm(title));
-      id = String((exact || items[0])?.subjectId || (exact || items[0])?.id || "");
-      if (!id) throw new HttpError(502, "XCasper found no matching Music item");
-    }
-    if (!id) throw new HttpError(400, "A Music item is required for XCasper download");
-    downloadSession = await session(request, "music", X_OP, { prefer: "xcasper" });
-    const p = downloadSession.list.find((x) => x.id === "xcasper");
-    if (!p) throw new HttpError(503, "XCasper Music download is not mapped");
-    const data = await downloadSession.call(p, X_OP, { id });
-    if (data?.success !== true) throw new HttpError(502, "XCasper reported an unsuccessful Music download");
-    const media = resultOf(data), probed = await probe(media.url);
-    return responseFor(media, requestedFormat, "xcasper", probed);
-  } finally {
-    await searchSession?.done();
-    await downloadSession?.done();
-  }
-}
-
 export async function GET(request) {
   if (limited(request, 30)) return json({ error: "Too many download requests. Please wait a moment." }, 429);
   const params = new URL(request.url).searchParams;
   const requestedFormat = String(params.get("format") || "mp3").toLowerCase();
   const daveOp = FORMATS.get(requestedFormat);
   if (!daveOp) return json({ error: "Unsupported format. Choose MP3, M4A, MP4, or WEBM." }, 400);
-  const providerHint = String(params.get("provider") || "").toLowerCase();
-  const title = String(params.get("title") || "").slice(0, 160);
-  const subjectId = String(params.get("subjectId") || "").trim();
   const videoId = params.get("videoId") || params.get("url");
-  let last, S;
+  let S;
   try {
-    if (providerHint === "xcasper" || title) {
-      try { return json(await tryXcasper(request, title, subjectId, requestedFormat)); } catch (e) { last = e; }
-    }
-    if (!videoId) throw last || new HttpError(400, "A YouTube URL or Music item is required");
+    if (!videoId) throw new HttpError(400, "A verified YouTube URL is required; XCasper direct music downloads are not currently available");
     const url = youtubeUrl(videoId);
     S = await session(request, "music", daveOp, { prefer: "davetech" });
     for (const provider of S.list) {

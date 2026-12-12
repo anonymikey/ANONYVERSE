@@ -27,7 +27,7 @@ function shape(d) {
 export async function GET(request) {
   if (limited(request, 80)) return json({ error: "Too many requests. Please slow down a little." }, 429);
   const p = new URL(request.url).searchParams, id = p.get("id") || "", anime = p.get("k") === "anime";
-  const pref = p.get("p") || "framex", title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4);
+  const pref = (p.get("p") || "").toLowerCase(), title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4);
   if (!/^[\w-]{1,64}$/.test(id)) return json({ error: "Invalid id" }, 400);
   let S, last;
   try {
@@ -35,7 +35,7 @@ export async function GET(request) {
     for (const prov of S.list) {
       try {
         let pid = id, slug = (p.get("slug") || "").trim();
-        if (prov.id !== pref) { if (!title) continue; const m = await findMatch(S, prov, anime ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; slug = m.slug || ""; }
+        if (pref && prov.id !== pref) { if (!title) continue; const m = await findMatch(S, prov, anime ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; slug = m.slug || ""; }
         if (anime) {
           const eps = pickList(await S.call(prov, "anime-episodes", { id: pid })).map((x, i) => ({ n: Number(x.episode ?? x.number ?? x.ep ?? x.episodeNumber ?? i + 1), title: x.title ?? x.name ?? "", image: img(x.image ?? x.thumbnail ?? x.cover), overview: x.description ?? x.overview ?? "", dub: x.hasDub === true }));
           return json({ seasons: [{ se: 1, eps }], hasDub: eps.some((e) => e.dub), cast: [], genres: [] }, 200, "public, s-maxage=300");

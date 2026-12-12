@@ -13,12 +13,11 @@ You are the lead engineer for **ANONYVERSE**, a Netflix-style entertainment plat
 
 **How to work**
 1. Create one branch per feature (`feat/music`, `fix/sports-shapes`, ...). Open a pull request into `main` for each. Never push straight to `main`.
-2. The FRAMEX key is bound to the root domain `anonymiketech.com`. Vercel preview URLs (`*.vercel.app`) get HTTP 403 from FRAMEX. Ask the owner to assign the branch domain `staging.anonymiketech.com` to a `staging` branch (subdomains are allowed automatically), merge feature branches into `staging`, test there, then promote to `main`.
 3. Run `npm test` and `node --check` on every changed `.js` file before each commit. Add tests with mocked `fetch` for every new provider operation (see `tests/router.test.mjs`).
 4. Use Conventional Commits. After each milestone, report: what changed, how you verified it, what is still unverified, and any owner action needed.
 5. Do not add a framework or build step without asking. The project is static HTML/CSS/vanilla JS plus Vercel Functions on purpose.
 6. Never commit secrets. Keys live only in Vercel environment variables. Never expose a provider key or raw upstream URL that contains a key to the browser.
-7. If something cannot be verified from your sandbox (the FRAMEX key is domain-bound and your IP is not allowed), say so plainly. Do not claim it works. Use the admin Tester and Probe, or ask the owner for a screenshot or the raw JSON.
+7. If something cannot be verified from your sandbox, say so plainly. Do not claim it works. Use the admin Tester and Probe, or ask the owner for a screenshot or the raw JSON.
 
 **Start with P0 in the roadmap. Do not start P1 until P0 is verified or explicitly blocked.**
 
@@ -28,27 +27,14 @@ You are the lead engineer for **ANONYVERSE**, a Netflix-style entertainment plat
 
 - **Front-end:** `index.html`, `app.js` (hash routing), `styles.css`, `docs.html` (user documentation at `/docs`), `admin.html` (admin panel at `/admin`), `sw.js` (network-first service worker, never caches `/api` or `/admin`), `manifest.webmanifest`. CSS has a global `[hidden]{display:none!important}` rule: keep it (author CSS had been overriding the `hidden` attribute and breaking the player layout).
 - **API (Vercel Functions, Node 20+, ES modules, web-standard handlers):** `api/browse.js`, `api/detail.js`, `api/play.js`, `api/admin.js`. Files starting with `_` are helpers, not routes. Hobby plan: 12 functions max and about 10 s per request, so keep upstream timeouts at or below 9 s and prefer adding operations over adding functions.
-- **Provider framework:** a provider is data: `{id, name, base, auth:{type: header|bearer|query|none, name, env}, origin, health, ops:{op: "/path?x={var}"}}`. `api/_providers.js` holds the `OPS` table (operation to section, result kind, variables) and the built-in FRAMEX preset. `fill()` drops any query pair whose variable is empty. `api/_router.js` provides `session()` (admin routing mode `auto | manual | merge` per section, item's own provider preferred, `skip` list, circuit breaker: 3 hard failures pauses a provider for 60 s) and `findMatch()` (cross-provider lookup by exact title). Usage and logs go to Upstash Redis through `api/_store.js` (falls back to memory with a warning).
+- **Provider framework:** a provider is data: `{id, name, base, auth:{type: header|bearer|query|none, name, env}, origin, health, ops:{op: "/path?x={var}"}}`. `api/_providers.js` holds the `OPS` table (operation to section, result kind, variables) and the built-in provider presets. `fill()` drops any query pair whose variable is empty. `api/_router.js` provides `session()` (admin routing mode `auto | manual | merge` per section, item's own provider preferred, `skip` list, circuit breaker: 3 hard failures pauses a provider for 60 s) and `findMatch()` (cross-provider lookup by exact title). Usage and logs go to Upstash Redis through `api/_store.js` (falls back to memory with a warning).
 - **Items carry `p` (provider id).** The client sends `p`, `title`, `year` to `/api/detail` and `/api/play` so the server can fail over to another provider by exact title match.
 - **Sections (domains):** `movies`, `anime`, `livetv`, `sports`. Admin saves config in Redis key `anv:cfg`.
 - **Admin:** token login (`ADMIN_TOKEN`, signed HttpOnly cookie, CSRF header, rate limited, SSRF-guarded URLs). Tabs: Overview, Providers, Routing, Health, Endpoints (OpenAPI/catalog discovery), Tester (raw response plus **Probe stream**).
 - **Client behaviour to preserve:** hero carousel of latest releases, auto-scrolling Latest rows, My List (`anv:wl`), Continue watching (`anv:cw`), recently viewed (`anv:rv`), search history and suggestions (`anv:s`), resume positions (`anv:p:*`), signed-URL refresh 90 s before expiry, stall detection (lower quality, then next provider), hls.js for `.m3u8`, phone Back button closes dialogs, offline toast, PWA.
-- **Env vars:** `FRAMEX_API_KEY`, `ADMIN_TOKEN`, optional `SITE_URL`, Upstash (`KV_REST_API_URL`, `KV_REST_API_TOKEN`), plus one env var per extra provider key.
+- **Env vars:** `ADMIN_TOKEN`, optional `SITE_URL`, Upstash (`KV_REST_API_URL`, `KV_REST_API_TOKEN`), `GOAL_API_KEY` when sports data is enabled, plus one env var per extra provider key.
 
 ## 2. Providers
-
-### 2a. FRAMEX (`https://framex.wolvarex.com/api`, key in `X-API-Key`, domain-bound)
-Already mapped: movies and series lists, search, genres, categories, detail, stream-url, anime (AnimeX), Kenyan channels, TVGarden channels, sports ongoing, matches and replays.
-**Not used yet (build these):**
-- Music: `/v1/music/search`, `/v1/music/detail`, `/v1/music/play-links`
-- Subtitles: `/api/captions`, `/api/subtitles` (query `subjectId`, optional `streamId`, `resolution`, `se`, `ep`)
-- Sports depth: `/v1/sports/detail`, `rankings`, `h2h`, `stats`, `events`, `lineups`, `match-flow`, `match-flow/has-new`, `aggregate`, `recommendations`, `resources`, `replay`
-- TV guide: `/v1/channels/:channelId/schedule`
-- Wrestling: `/v1/wrestling/events`, `event`, `stream`
-- Novels: `/v1/novels/*` (search, home, detail, chapters, chapter, genres, rank-groups) and `/v1/novelstore/groups`
-- Anime (Gotaku): `/v1/anime/search`, `detail`, `episodes`, `episode`, `stream`; AnimeX `providers`, `servers`, `embed`
-- Showbox v2 routes (`/v2/*`) as a backup catalogue
-FRAMEX rules from its docs: browser plays the short-lived signed URL directly (about 10 min), refresh about 90 s before expiry, never cache signed URLs, preserve Range requests (healthy probe returns 206).
 
 ### 2b. Dave Tech Apis (`https://obitotechapis.devs.surf`, no key, CORS on)
 Catalog: `/api-catalog.json`, spec: `/openapi.json`, agent guide: `/llms.txt`. Responses use `{status:true, result:...}`: **check the `status` field, HTTP 200 alone is not success.** Many routes wrap public scrapers, so expect intermittent failures and rely on failover. Add it as provider id `davetech`, auth `none`.
@@ -61,25 +47,25 @@ Use these for the new **music** domain and for trailers:
 - Optional AI: `/ai/chat` and friends are free scrapers. For a production "Ask ANONYVERSE" recommender, use an LLM key kept server side instead.
 **Do NOT integrate:** the `nsfw` category, the `stalker` category (privacy-invasive profile lookups), `/tools/proxies`, `/search/spotiftoken` and `/search/spotifypublictoken` (scraped web-player tokens), social downloaders (TikTok, Instagram, Facebook, Twitter/X, Pinterest, MediaFire, Google Drive, GitHub), and every YouTube/Spotify/audio/video **download or converter** route (`ytmp3`, `ytmp4`, `ytv`, `yta`, `download/*`, `/spotify/download`, `loaderaudio`, `loadervideo`). Stream through official embeds or licensed provider URLs instead.
 
-### 2c. XCasper (`https://movieapi.xcasper.space`, by CASPER TECH KENYA)
-Advertises movies, TV, music, metadata, proxied playback, downloads and live sports. Its site is JavaScript-rendered, so endpoints must be discovered:
-1. In `/admin` (Endpoints tab) run **Discover** on `https://movieapi.xcasper.space` (it tries `/openapi.json`, `/api-catalog.json`, `/swagger.json`). If none exist, open the site's "Endpoints" and "Playground" pages in a browser and read the routes.
-2. Ask the owner whether XCasper needs a key. If so, store it in an env var and name that variable in the provider's auth settings.
-3. Add provider `xcasper`, map operations (sports first, then search, trending, detail, stream), run **Health** and **Probe stream**, then place it second in Routing for movies and sports.
-4. Document every mapped route and any response-shape differences in `docs/PROVIDERS.md`, and extend the normalizers in `api/_lib.js` if its field names differ.
+### 2c. XCasper v2 (`https://movieapi.xspace-tech.eu.cc`, by CASPER TECH KENYA)
+The active XCasper v2 host has verified catalogue coverage for movies/TV, upcoming titles, live sports catalogue data, Sportz fixtures/replays/news, and Music search. Successful responses use `{success:true,...}`. The active preset and admin operation table intentionally expose only verified catalogue routes.
+
+The host advertises playback, captions, direct Music playback/download, ShortTV, NovelHub, NewToxic, Chinese drama, education, and richer homepage/detail routes. These remain disabled or discovery-only until each has a dedicated adapter and successful response verification. Tested movie/TV playback and captions returned HTTP 403 (`Access denied. Automated requests are not allowed.`); tested Music playback/download returned HTTP 502. Never enable these routes based on documentation alone.
+
+Use `/admin` (Endpoints and Tester tabs) to inspect the active preset and verify future additions. Any media URL must also pass the existing Range/content-type probe before it can be returned to the browser. Document every mapped route and response-shape difference in `docs/PROVIDERS.md` and `docs/XCASPER-ENDPOINT-VERIFICATION.md`.
 
 ## 3. Roadmap
 
 ### P0: make the existing features work (verify with the owner's production site)
 1. **Movie and show playback.** Use Admin > Tester > "Fill an id" > "Probe stream" on real titles. The probe must report 206 or a valid HLS playlist. Fix anything else (wrong URL field, HLS detection, expired links, Referer, quality choices). Confirm seeking, resume, quality switch and next-episode all work on desktop and phone.
-2. **Sports.** Use Tester on `sports-live`, `sports-today`, `sports-replays` for FRAMEX. Align `normSport()` in `api/_lib.js` with the real response (teams, league, status, start time, score, media URL). Today's matches may need `startTime` and `endTime` parameters: find the right format and add them to the operation template. Empty results must trigger failover to the next provider.
+2. **Sports.** Use Tester on `sports-live`, `sports-today`, `sports-replays` for the configured sports providers. Align `normSport()` in `api/_lib.js` with the real response (teams, league, status, start time, score, media URL). Today's matches may need `startTime` and `endTime` parameters: find the right format and add them to the operation template. Empty results must trigger failover to the next provider.
 3. **Detail pages.** Verify cast images and characters, genres, runtime, rating, seasons and episode lists against real responses and fix `shape()` in `api/detail.js`. Series type detection (`isSeriesT` in `app.js`) must be correct.
 4. **XCasper and Dave Tech providers** added and health-checked through the admin panel (section 2b and 2c). Commit the working operation maps as defaults in `_providers.js` (presets), not only in Redis.
 5. Add `docs/PROVIDERS.md` listing every provider, operation, template, response-shape note and known quirk.
 
 ### P1: new sections
-6. **Music** (new domain `music`): search with suggestions, charts, new releases, moods and genres, artist, album and playlist pages, queue, lyrics, favourites and playlists (localStorage), persistent mini-player that keeps playing while browsing, Media Session API controls. Sources: FRAMEX music routes first, Dave Tech YouTube Music and Spotify metadata second, playback via provider stream URLs or the official YouTube embed. Add ops to `OPS`, `music` to `DOMAINS`, a probe op in `admin.js`, a `normTrack()` normalizer, a client view, and an audio player. On phones the bottom bar has 7 items already: move My List, Docs and secondary links into a "More" sheet.
-7. **Subtitles and captions** in the movie player (FRAMEX captions as WebVTT `<track>`, language menu, size and colour options).
+6. **Music** (new domain `music`): search with suggestions, charts, new releases, moods and genres, artist, album and playlist pages, queue, lyrics, favourites and playlists (localStorage), persistent mini-player that keeps playing while browsing, Media Session API controls. Sources: configured music providers, Dave Tech YouTube Music and Spotify metadata, playback via provider stream URLs or the official YouTube embed. Add ops to `OPS`, `music` to `DOMAINS`, a probe op in `admin.js`, a `normTrack()` normalizer, a client view, and an audio player. On phones the bottom bar has 7 items already: move My List, Docs and secondary links into a "More" sheet.
+7. **Subtitles and captions** in the movie player (provider captions as WebVTT `<track>`, language menu, size and colour options).
 8. **Trailers** on detail pages (official YouTube embed) and a "Trailers" row on Home.
 9. **Sports depth:** match page with live score, events timeline, lineups, stats, head-to-head, league standings, and a "has new events" poller. A "Live now" strip on Home.
 10. **Live TV:** channel search, favourites, country picker, programme schedule per channel, "now playing" badge.

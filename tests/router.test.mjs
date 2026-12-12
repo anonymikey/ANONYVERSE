@@ -2,23 +2,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-process.env.FRAMEX_API_KEY = "k"; process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; delete process.env.GOAL_API_KEY;
+process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; delete process.env.GOAL_API_KEY;
 process.env.ANV_YT_CACHE_MS = "0"; // each mocked test gets its own fetch; the cache test opts back in
 globalThis.fetch = async (u) => {
   u = String(u);
-  if (u.includes("movieapi.xcasper.space/api/live/schedule")) return Response.json({ success: true, data: { matchList: [{ id: "x-upcoming", team1: { name: "Home" }, team2: { name: "Away" }, status: "NotStarted" }] } });
-  if (u.includes("movieapi.xcasper.space/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
-  if (u.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "x-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
-  if (u.includes("framex") && u.includes("sports/ongoing")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
-  if (u.includes("framex") && u.includes("movies/trending")) return new Response('{"error":"This API key is not allowed for this domain"}', { status: 403 });
+  if (u.includes("movieapi.xspace-tech.eu.cc/api/live/schedule")) return Response.json({ success: true, data: { matchList: [{ id: "x-upcoming", team1: { name: "Home" }, team2: { name: "Away" }, status: "NotStarted" }] } });
+  if (u.includes("movieapi.xspace-tech.eu.cc/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
+  if (u.includes("movieapi.xspace-tech.eu.cc/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "x-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
   if (u.includes("backup.example") && u.includes("/live")) return new Response(JSON.stringify({ matches: [{ id: "m1", homeTeam: { name: "AAA" }, awayTeam: { name: "BBB" }, status: "live", stream: "https://x/y.m3u8" }] }), { status: 200 });
   if (u.includes("backup.example") && u.includes("/trend")) return new Response(JSON.stringify({ results: [{ id: "7", title: "Backup Movie", year: 2024 }] }), { status: 200 });
   return new Response("{}", { status: 404 });
 };
 const { kv } = await import("../api/_store.js");
 await kv([["SET", "anv:cfg", JSON.stringify({
-  providers: { framex: { enabled: true, ops: {} }, backup: { id: "backup", name: "Backup", base: "https://backup.example.com", enabled: true, auth: { type: "header", name: "X-Key", env: "MYKEY" }, ops: { "sports-live": "/live", trending: "/trend?page={page}" } } },
-  domains: { sports: { mode: "auto", order: ["framex", "backup"] }, movies: { mode: "auto", order: ["framex", "backup"] }, anime: {}, livetv: {},
+  providers: { backup: { id: "backup", name: "Backup", base: "https://backup.example.com", enabled: true, auth: { type: "header", name: "X-Key", env: "MYKEY" }, ops: { "sports-live": "/live", trending: "/trend?page={page}" } } },
+  domains: { sports: { mode: "auto", order: ["backup"] }, movies: { mode: "auto", order: ["backup"] }, anime: {}, livetv: {},
 }})]]);
 const { GET: browse } = await import("../api/browse.js");
 const { GET: liveTV } = await import("../api/live-tv.js");
@@ -115,7 +113,7 @@ test("sports-live keeps only genuinely live games", async () => {
     const target = String(u);
     if (target.includes("/api/live/schedule")) throw new Error("the schedule is not needed while a game is live");
     if (target.includes("/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
-    if (target.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [
+    if (target.includes("movieapi.xspace-tech.eu.cc/api/live")) return Response.json({ success: true, data: { matchList: [
       { id: "live-1", homeTeam: { name: "Bologna" }, awayTeam: { name: "Roma" }, status: "MatchIng", startTime: String(Date.now() - 1800000) },
       { id: "done-1", homeTeam: { name: "Toulouse" }, awayTeam: { name: "PSG" }, status: "MatchEnded", startTime: String(Date.now() - 7200000) },
     ] } });
@@ -137,7 +135,7 @@ test("sports-live falls back to the next fixtures when every match has ended", a
       { id: "past-1", homeTeam: { name: "Spurs" }, awayTeam: { name: "Fulham" }, status: "MatchNotStart", startTime: String(Date.now() - 86400000) },
       { id: "next-1", homeTeam: { name: "Chelsea" }, awayTeam: { name: "Liverpool" }, status: "MatchNotStart", startTime: String(soon) },
     ] } });
-    if (target.includes("movieapi.xcasper.space/api/live")) return Response.json({ success: true, data: { matchList: [
+    if (target.includes("movieapi.xspace-tech.eu.cc/api/live")) return Response.json({ success: true, data: { matchList: [
       { id: "done-1", homeTeam: { name: "Toulouse" }, awayTeam: { name: "PSG" }, status: "MatchEnded", startTime: String(Date.now() - 7200000) },
     ] } });
     return new Response("{}", { status: 404 });
@@ -154,10 +152,10 @@ test("a 403 from the first provider fails over", async () => {
   assert.equal(r.provider, undefined); assert.equal(r.providers, undefined); assert.equal(r.items[0].title, "Backup Movie");
 });
 test("public provider errors do not expose source names or environment variables", async () => {
-  const response = await fail(new HttpError(500, "framex: environment variable FRAMEX_API_KEY is not set"));
+  const response = await fail(new HttpError(500, "provider: environment variable PROVIDER_API_KEY is not set"));
   const body = await response.json();
   assert.equal(body.error, "Content is temporarily unavailable. Please try again shortly.");
-  assert.doesNotMatch(JSON.stringify(body), /framex|FRAMEX_API_KEY/i);
+  assert.doesNotMatch(JSON.stringify(body), /xcasper|PROVIDER_API_KEY/i);
 });
 test("unknown sections are rejected", async () => { assert.equal((await get("s=nope")).status, 400); });
 test("sports detail route allows page-only news and league standings IDs", async () => {
@@ -238,7 +236,7 @@ test("GOAL API video links become match-titled highlights with real YouTube thum
   assert.equal(normSport({ ...payload, url: "https://www.g-video.tv/6048579.mp4", fixture: { ...payload.fixture, league: { logo: "https://media.goal-api.com/badges/league.png" } } }).poster, "");
   assert.equal(normSport({ url: "https://sports.example/match/1", homeTeamName: "Home", awayTeamName: "Away" }).highlight, false);
 });
-test("FrameX title normalization preserves source-aware playback metadata", () => {
+test("Source-aware title normalization preserves source-aware playback metadata", () => {
   const it = normTitle({ contentId: "movie-content", id: "legacy-id", title: "Movie", source: "showbox", detailPath: "movie-slug" });
   assert.equal(it.id, "movie-content"); assert.equal(it.source, "showbox"); assert.equal(it.slug, "movie-slug");
 });
@@ -301,25 +299,6 @@ test("trailer endpoint returns a Dave Tech YouTube embed", async () => {
   assert.equal(r.status, 200); const d = await r.json(); assert.equal(d.videoId, "trailer1"); assert.match(d.embed, /youtube\.com\/embed\/trailer1/);
   globalThis.fetch = original;
 });
-test("playback rejects a provider URL that returns an error document", async () => {
-  const original = globalThis.fetch;
-  globalThis.fetch = async (u) => {
-    u = String(u);
-    if (u.includes("framex") && u.includes("stream-url")) return Response.json({ url: "https://media.example/missing.mp4" });
-    if (u.includes("media.example/missing")) return Response.json({ error: "No video resource" }, { status: 404 });
-    return new Response("{}", { status: 404 });
-  };
-  const r = await play(new Request("https://anonymiketech.com/api/play?k=title&id=movie1&p=framex&title=Movie&resolution=720"));
-  assert.equal(r.status, 200); assert.equal((await r.json()).url, "https://media.example/missing.mp4");
-  globalThis.fetch = original;
-});
-test("Showbox source playback uses the FrameX protected source route", async () => {
-  const original = globalThis.fetch; let requested = "";
-  globalThis.fetch = async (u) => { requested = String(u); return Response.json({ url: "https://media.example/showbox.mp4", expiresIn: 600 }); };
-  const r = await play(new Request("https://anonymiketech.com/api/play?k=title&id=content-id&slug=movie-slug&source=showbox&contentType=series&p=framex&title=Movie"));
-  assert.equal(r.status, 200); assert.match(requested, /\/v1\/proxy\/sources\/movie-slug\?type=tv/); assert.equal((await r.json()).expiresIn, 600);
-  globalThis.fetch = original;
-});
 test("provider envelopes are validated and browser-compatible headers are sent", async () => {
   const original = globalThis.fetch; let headers;
   globalThis.fetch = async (_u, opts) => { headers = opts.headers; return Response.json({ status: true, result: { ok: 1 } }); };
@@ -339,20 +318,15 @@ test("XCasper search and Dave Tech trailer operations use their mapped contracts
   const original = globalThis.fetch; const urls = [];
   globalThis.fetch = async (u) => {
     urls.push(String(u));
-    if (String(u).includes("movieapi.xcasper.space")) return Response.json({ success: true, data: { items: [{ subjectId: "x1", title: "Avatar" }] } });
+    if (String(u).includes("movieapi.xspace-tech.eu.cc")) return Response.json({ success: true, data: { items: [{ subjectId: "x1", title: "Avatar" }] } });
     return Response.json({ status: true, result: { results: [{ video_id: "tr1", title: "Avatar trailer" }] } });
   };
   const req = new Request("https://anonymiketech.com/");
   const x = await callProvider(XCASPER, "search", { q: "Avatar", page: 1 }, req);
   const d = await callProvider(DAVETECH, "trailer-search", { q: "Avatar" }, req);
-  assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1"); assert.match(XCASPER.ops["music-download-xcasper"], /subjectId=\{id\}/);
+  assert.equal(x.data.items[0].subjectId, "x1"); assert.equal(d.result.results[0].video_id, "tr1"); assert.equal(XCASPER.base, "https://movieapi.xspace-tech.eu.cc"); assert.equal(XCASPER.ops["upcoming"], "/api/coming-soon"); assert.equal(XCASPER.ops["music-download-xcasper"], undefined);
   assert.match(urls[0], /subjectType=0/); assert.match(urls[1], /type=video/);
   globalThis.fetch = original;
-});
-test("FrameX maps signed MovieBox and Showbox playback contracts", async () => {
-  const { FRAMEX } = await import("../api/_providers.js");
-  assert.match(FRAMEX.ops.stream, /\/v1\/stream-url/);
-  assert.match(FRAMEX.ops["stream-showbox"], /\/v1\/proxy\/sources\/\{id\}/);
 });
 test("XCasper sports mappings use live and dated replay contracts", async () => {
   const original = globalThis.fetch; const urls = [];
@@ -363,23 +337,16 @@ test("XCasper sports mappings use live and dated replay contracts", async () => 
   assert.match(urls[0], /\/api\/live$/); assert.match(urls[1], /\/api\/sportz\/replays\?date=2026-11-29/);
   globalThis.fetch = original;
 });
-test("XCasper highlights mappings keep feed and match detail contracts separate", async () => {
-  const original = globalThis.fetch; const urls = [];
-  globalThis.fetch = async (u) => { urls.push(String(u)); return Response.json({ success: true, data: { items: [] } }); };
-  const req = new Request("https://anonymiketech.com/");
-  await callProvider(XCASPER, "sports-highlights", { page: 1 }, req);
-  await callProvider(XCASPER, "sports-match-highlights", { id: "match-1" }, req);
-  assert.match(urls[0], /\/api\/sportz\/highlights$/); assert.match(urls[1], /\/api\/sportz\/highlights\?matchId=match-1$/);
-  assert.equal(XCASPER.ops["sports-highlights"], "/api/sportz/highlights");
-  assert.equal(XCASPER.ops["sports-match-highlights"], "/api/sportz/highlights?matchId={id}");
-  assert.equal(XCASPER.ops["sports-highlights-banner-feed"], "/api/sportz/highlights/banner?sportType=football");
-  globalThis.fetch = original;
+test("unverified XCasper highlight detail operations stay unmapped", () => {
+  assert.equal(XCASPER.ops["sports-highlights"], undefined);
+  assert.equal(XCASPER.ops["sports-match-highlights"], undefined);
+  assert.equal(XCASPER.ops["sports-highlights-banner-feed"], undefined);
 });
 test("sports browse forwards requested historical replay dates", async () => {
   const original = globalThis.fetch; let requested = "";
   globalThis.fetch = async (u) => {
     requested = String(u);
-    return requested.includes("movieapi.xcasper.space")
+    return requested.includes("movieapi.xspace-tech.eu.cc")
       ? Response.json({ success: true, data: { items: [{ id: "old-1", title: "Old game", replayUrl: "https://media.example/old.mp4" }] } })
       : Response.json({ data: [] });
   };
@@ -387,62 +354,30 @@ test("sports browse forwards requested historical replay dates", async () => {
   assert.equal(r.items[0].title, "Old game"); assert.match(requested, /date=2026-11-25/);
   globalThis.fetch = original;
 });
-test("XCasper sports stream playlists are returned as HLS sources", async () => {
-  const original = globalThis.fetch;
-  globalThis.fetch = async () => new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200 });
-  const d = await callProvider(XCASPER, "sports-stream", { id: "m1", sportType: "football", date: "2026-11-29" }, new Request("https://anonymiketech.com/"));
-  assert.equal(d.type, "hls"); assert.match(d.url, /\/api\/live\/stream\?matchId=m1/);
-  globalThis.fetch = original;
-});
-test("XCasper live sports playback uses the tab=live stream contract", async () => {
-  const original = globalThis.fetch; let requested;
-  globalThis.fetch = async (u) => { requested = String(u); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200 }); };
-  const d = await callProvider(XCASPER, "sports-live-stream", { id: "m-live" }, new Request("https://anonyverse.com/"));
-  assert.equal(d.type, "hls"); assert.match(requested, /\/api\/live\/stream\?matchId=m-live&tab=live$/);
-  globalThis.fetch = original;
-});
-test("sports playback route selects live stream mode for live matches", async () => {
-  const original = globalThis.fetch; let requested = "";
-  globalThis.fetch = async (u) => { requested = String(u); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
+test("unverified XCasper playback operations stay disabled", async () => {
+  assert.equal(XCASPER.ops["sports-stream"], undefined);
+  assert.equal(XCASPER.ops["sports-live-stream"], undefined);
+  assert.equal(XCASPER.ops["sports-sportz-stream"], undefined);
+  assert.equal(XCASPER.ops["music-download-xcasper"], undefined);
   const r = await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-live&p=xcasper&live=1"));
-  assert.equal(r.status, 200); assert.match(requested, /\/api\/live\/stream\?matchId=m-live&tab=live$/);
-  // The live URL carries no .m3u8, so the type must come from the provider/probe: desktop Chrome cannot
-  // play HLS from a plain <video src>, it needs Hls.js, which only runs when the type is "hls".
-  assert.equal((await r.json()).type, "hls");
-  globalThis.fetch = original;
+  assert.notEqual(r.status, 200);
 });
-test("live sports playback reuses a briefly cached playlist instead of resolving it again", async () => {
-  const original = globalThis.fetch; const urls = [];
-  const ip = { headers: { "x-forwarded-for": "7.7.7.7" } };
-  globalThis.fetch = async (u) => { urls.push(String(u)); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
-  try {
-    const first = await (await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-warm&p=xcasper&live=1", ip))).json();
-    const afterFirst = urls.length;
-    const second = await (await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-warm&p=xcasper&live=1", ip))).json();
-    assert.equal(first.type, "hls");
-    assert.equal(second.url, first.url);
-    assert.equal(second.cached, true);
-    assert.equal(urls.length, afterFirst, "a repeat play must not call the provider or probe again");
-    // The cache is per match, and a retry after the URL failed must ask the provider again.
-    await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-cold&p=xcasper&live=1", ip));
-    assert.ok(urls.length > afterFirst, "another match still resolves from its provider");
-    const retried = urls.length;
-    await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m-warm&p=xcasper&live=1&skip=xcasper", ip));
-    assert.ok(urls.length > retried, "a retry with skip must not reuse the cached URL");
-  } finally { globalThis.fetch = original; }
-});
-test("sports playback converts match timestamps to XCasper schedule dates", async () => {
-  const original = globalThis.fetch; const urls = [];
-  globalThis.fetch = async (u) => { urls.push(String(u)); return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } }); };
-  const r = await play(new Request("https://anonymiketech.com/api/play?k=sport&id=m1&p=xcasper&sportType=football&date=1795969800000"));
-  assert.equal(r.status, 200); assert.match(urls[0], /date=2026-11-29/); assert.match(urls[0], /sportType=football/);
-  assert.equal((await r.json()).type, "hls");
-  globalThis.fetch = original;
+
+test("retired provider state is removed from loaded routing configuration", async () => {
+  await kv([["SET", "anv:cfg", JSON.stringify({
+    providers: { framex: { enabled: true, ops: { trending: "/retired" } }, backup: { id: "backup", base: "https://backup.example", ops: {} } },
+    domains: { movies: { order: ["framex", "backup"], manual: "framex" } },
+  })]]);
+  const cfg = await loadConfig(true);
+  assert.equal(cfg.providers.framex, undefined);
+  assert.ok(!cfg.domains.movies.order.includes("framex"));
+  assert.notEqual(cfg.domains.movies.manual, "framex");
+  const [raw] = await kv([["GET", "anv:cfg"]]);
+  assert.doesNotMatch(raw, /framex/i);
 });
 test("admin saves keep XCasper playback guarded", async () => {
   await saveConfig({
     providers: {
-      framex: { enabled: true, ops: {} },
       davetech: { enabled: true, ops: DAVETECH.ops },
       xcasper: { enabled: true, ops: { ...XCASPER.ops, stream: "/api/play?subjectId={id}" } },
     },
@@ -450,6 +385,7 @@ test("admin saves keep XCasper playback guarded", async () => {
   });
   const cfg = await loadConfig(true);
   assert.equal(cfg.providers.xcasper.ops.stream, undefined);
+  assert.equal(cfg.providers.xcasper.base, "https://movieapi.xspace-tech.eu.cc");
   assert.equal(cfg.providers.xcasper.check, "success");
 });
 test("admin needs a token and a CSRF header", async () => {
@@ -692,8 +628,8 @@ test("GOAL API stops at 1,000 requests and video fallback moves to YouTube", asy
       upstreamCalls++;
       return Response.json({ items: [{ id: { videoId: "fallback-video" }, snippet: { title: "Chelsea match highlights", channelTitle: "Premier League", thumbnails: { default: { url: "https://img.youtube.com/vi/fallback-video/default.jpg" } } } }] });
     }
-    if (target.includes("movieapi.xcasper.space") && target.includes("/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
-    if (target.includes("movieapi.xcasper.space") && target.endsWith("/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "backup-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
+    if (target.includes("movieapi.xspace-tech.eu.cc") && target.includes("/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
+    if (target.includes("movieapi.xspace-tech.eu.cc") && target.endsWith("/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "backup-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
     return new Response("{}", { status: 404 });
   };
   const { goalApiBudgetExhausted } = await import("../api/_providers.js");
