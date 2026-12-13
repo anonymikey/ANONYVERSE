@@ -10,6 +10,8 @@ XCasper is enabled at `https://movieapi.xspace-tech.eu.cc`. Its production mappi
 
 The public movie playback probe still returned HTTP 503 during this audit. This confirms that the current outage remains an upstream-source problem. No provider mapping was added to turn that error into a false success.
 
+The live-match path has the same source-side limitation. Production returned a live Lazio–AS Roma card from XCasper with no `media` URL. The corresponding `/api/play` request returned HTTP 503, while the direct XCasper stream route returned HTTP 403 with an automated-request denial. Live metadata is therefore working, but live video delivery is not configured or verified. ANONYVERSE now hides live cards unless a configured provider returns a stream URL successfully, then falls back to upcoming fixtures. This prevents a dead live card from being presented as playable; it does not create a broadcast source.
+
 ## Service comparison
 
 | Service | VOD HLS | Live HLS | What it provides | Signed or protected playback | Fit for ANONYVERSE |

@@ -6,7 +6,7 @@ process.env.ADMIN_TOKEN = "supersecret-token-123456"; process.env.MYKEY = "x"; d
 process.env.ANV_YT_CACHE_MS = "0"; // each mocked test gets its own fetch; the cache test opts back in
 globalThis.fetch = async (u) => {
   u = String(u);
-  if (u.includes("movieapi.xspace-tech.eu.cc/api/live/schedule")) return Response.json({ success: true, data: { matchList: [{ id: "x-upcoming", team1: { name: "Home" }, team2: { name: "Away" }, status: "NotStarted" }] } });
+  if (u.includes("movieapi.xspace-tech.eu.cc/api/live/schedule")) return Response.json({ success: true, data: { matchList: [{ id: "x-upcoming", team1: { name: "Home" }, team2: { name: "Away" }, status: "NotStarted", startTime: String(Date.now() + 3600000) }] } });
   if (u.includes("movieapi.xspace-tech.eu.cc/api/live/stream")) return new Response("#EXTM3U\n#EXTINF:10,\n/api/live/resource?url=x", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
   if (u.includes("movieapi.xspace-tech.eu.cc/api/live")) return Response.json({ success: true, data: { matchList: [{ id: "x-live", team1: { name: "Home" }, team2: { name: "Away" }, status: "MatchIng" }] } });
   if (u.includes("backup.example") && u.includes("/live")) return new Response(JSON.stringify({ matches: [{ id: "m1", homeTeam: { name: "AAA" }, awayTeam: { name: "BBB" }, status: "live", stream: "https://x/y.m3u8" }] }), { status: 200 });
@@ -103,7 +103,7 @@ test("Live TV lists international broadcasters separately from Kenyan stations",
 test("live and upcoming sports use only XCasper", async () => {
   const live = await (await get("s=sports-live")).json();
   const upcoming = await (await get("s=sports-today")).json();
-  assert.equal(live.items[0].title, "Home vs Away"); assert.equal(live.items[0].p, "xcasper");
+  assert.equal(live.fallback, "upcoming"); assert.equal(live.items[0].title, "Home vs Away"); assert.equal(live.items[0].p, "xcasper");
   assert.equal(upcoming.items[0].title, "Home vs Away"); assert.equal(upcoming.items[0].p, "xcasper");
   assert.equal(live.provider, undefined); assert.equal(upcoming.provider, undefined);
 });
@@ -121,9 +121,8 @@ test("sports-live keeps only genuinely live games", async () => {
   };
   const r = await (await get("s=sports-live")).json();
   globalThis.fetch = old;
-  assert.deepEqual(r.items.map((x) => x.id), ["live-1"]);
-  assert.equal(r.items[0].live, true);
-  assert.equal(r.fallback, undefined);
+  assert.deepEqual(r.items, []);
+  assert.equal(r.fallback, "");
 });
 
 test("sports-live falls back to the next fixtures when every match has ended", async () => {
@@ -707,5 +706,5 @@ test("GOAL API stops at 1,000 requests and video fallback moves to YouTube", asy
   const live = await (await browse(new Request("https://anonyverse.com/api/browse?s=sports-live"))).json();
   globalThis.fetch = old;
   assert.equal(highlights.items[0].id, "fallback-video"); assert.equal(highlights.items[0].p, "youtube");
-  assert.equal(live.items[0].p, "xcasper");
+  assert.deepEqual(live.items, []); assert.equal(live.fallback, "");
 });

@@ -125,7 +125,7 @@ export async function GET(request) {
       // A live card is only useful when its broadcast actually resolves: xcasper returns 404 for matches
       // whose upstream stream is not provisioned (text-only feeds, not-yet-started broadcasts). Probe each
       // one and drop the dead streams so users never reach "Couldn't start playback".
-      let alive = live;
+      let alive = [];
       if (live.length) {
         let provider = null;
         try { provider = (await loadConfig()).providers?.xcasper; } catch { provider = null; }
@@ -136,12 +136,7 @@ export async function GET(request) {
           ));
           alive = live.filter((_, i) => {
             const r = results[i];
-            if (r.status === "fulfilled") return true;
-            const status = r.reason?.status;
-            // Keep matches whose probe failed for a transient/upstream reason (5xx, network, timeout);
-            // only drop streams confirmed dead (4xx).
-            if (typeof status === "number" && status >= 400 && status < 500) return false;
-            return true;
+            return r.status === "fulfilled";
           });
         }
       }
