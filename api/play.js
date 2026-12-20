@@ -36,7 +36,7 @@ async function verifyStream(url, type) {
 // the next provider is asked to find the same title (exact match) and play it.
 export async function GET(request) {
   if (limited(request, 60)) return json({ error: "Too many requests. Please slow down a little." }, 429);
-  const p = new URL(request.url).searchParams, k = p.get("k"), id = p.get("id") || "", source = (p.get("source") || "").toLowerCase(), domain = KIND[k]?.[0], baseOp = KIND[k]?.[1], op = k === "sport" && p.get("live") === "1" ? "sports-live-stream" : k === "title" && source === "showbox" ? "stream-showbox" : baseOp;
+  const p = new URL(request.url).searchParams, k = p.get("k"), id = p.get("id") || "", source = (p.get("source") || "").toLowerCase(), domain = KIND[k]?.[0], baseOp = KIND[k]?.[1], op = k === "sport" && p.get("live") === "1" ? "sports-live-stream" : k === "sport" && p.get("replay") === "1" ? "sports-replay" : k === "title" && source === "showbox" ? "stream-showbox" : baseOp;
   if (!op) return json({ error: "Unknown kind" }, 400);
   if (!/^[\w-]{1,64}$/.test(id)) return json({ error: "Invalid id" }, 400);
   const pref = (p.get("p") || "").toLowerCase(), title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4), contentType = p.get("contentType") || "";
@@ -57,7 +57,7 @@ export async function GET(request) {
         let pid = id;
         if (pref && prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
         const playbackId = op === "stream-showbox" ? (p.get("slug") || pid) : pid;
-        const d = await S.call(prov, op, { id: playbackId, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
+        const d = await S.call(prov, op, { id: playbackId, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv|^2$/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
         const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
         { const probe = await verifyStream(r.url, r.type); if (probe?.type) r.type = probe.type; }
         if (liveKey && r.type === "hls") await storeLiveStream(liveKey, { url: r.url, type: r.type, provider: prov.id });

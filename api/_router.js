@@ -20,9 +20,13 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
     list = [...new Map(preferred.map((provider) => [provider.id, provider])).values()];
   }
   if (domain === "sports" && await goalApiBudgetExhausted()) list = list.filter((p) => p.id !== "goalapi");
-  if (domain === "sports" && ["sports-highlights", "sports-replays", "sports-youtube-highlights", "sports-youtube-replays"].includes(op) && process.env.YOUTUBE_API_KEY?.trim()) {
+  if (domain === "sports" && ["sports-highlights", "sports-youtube-highlights", "sports-youtube-replays"].includes(op) && process.env.YOUTUBE_API_KEY?.trim()) {
     const youtubeIndex = list.findIndex((p) => p.id === "youtube");
     if (youtubeIndex > 0) list.unshift(...list.splice(youtubeIndex, 1));
+  }
+  if (domain === "sports" && op === "sports-replays") {
+    const framexIndex = list.findIndex((p) => p.id === "framex");
+    if (framexIndex > 0) list.unshift(...list.splice(framexIndex, 1));
   }
   if (d.mode === "auto" && prefer) { const i = list.findIndex((p) => p.id === prefer); if (i > 0) list.unshift(...list.splice(i, 1)); }
   const keep = list.filter((p) => !skip.includes(p.id)); if (keep.length) list = keep;
@@ -73,7 +77,21 @@ export async function runList(request, domain, op, vars, { prefer, skip, accept 
 
 // Finds the same title on another provider (exact title match only, so we never play the wrong movie).
 export async function findMatch(S, prov, op, title, year) {
-  const list = pickList(await S.call(prov, op, { q: title, page: 1 })).map((x) => normTitle(x, "title")).filter((x) => x.id);
-  const n = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), t = n(title);
-  return list.find((x) => n(x.title) === t && (!year || !x.year || String(x.year) === year)) || list.find((x) => n(x.title) === t) || null;
+  const base = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+(?:s\d{1,3}|season\s+\d{1,3})$/i, "").trim();
+  const n = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const search = async (q) => pickList(await S.call(prov, op, { q, page: 1 })).map((x) => normTitle(x, "title")).filter((x) => x.id);
+  let list = await search(title);
+  const t = n(title);
+  const exact = list.find((x) => n(x.title) === t && (!year || !x.year || String(x.year) === year)) || list.find((x) => n(x.title) === t);
+  if (exact) return exact;
+  const stripped = base(title);
+  if (stripped !== t) {
+    try { list = await search(stripped); } catch { list = []; }
+    const wantSeries = /s\d{1,3}|season\s+\d{1,3}/i.test(String(title));
+    const candidates = list.filter((x) => base(x.title) === stripped);
+    return candidates.find((x) => wantSeries && /series|show|tv|^2$/i.test(String(x.type || "")))
+      || candidates.find((x) => !year || !x.year || String(x.year) === year)
+      || candidates[0] || null;
+  }
+  return null;
 }

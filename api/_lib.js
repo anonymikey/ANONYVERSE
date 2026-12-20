@@ -101,6 +101,9 @@ export function normChannel(x, k, country) {
 export function normSport(x) {
   const ytSnippet = x.snippet && typeof x.snippet === "object" ? x.snippet : {};
   const sourceUrl = x.url ?? x.videoUrl ?? x.playUrl ?? x.replayUrl ?? x.highlightUrl ?? "";
+  const mediaItems = [...(Array.isArray(x.media) ? x.media : []), ...(Array.isArray(x.replayOffers) ? x.replayOffers : [])];
+  const replayEntry = mediaItems.find((v) => v && typeof v === "object" && /^(highlight|replay)$/i.test(String(v.type || ""))) || null;
+  const replayMediaUrl = replayEntry?.proxyUrl ?? replayEntry?.url ?? replayEntry?.src ?? "";
   const linkedYoutubeId = String(sourceUrl).match(/(?:youtube\.com\/(?:embed|shorts)\/|youtu\.be\/)([\w-]{6,})/i)?.[1] || "";
   const ytId = (typeof x.id === "object" ? x.id?.videoId : "") || linkedYoutubeId;
   const fixture = x.fixture ?? x.match ?? {};
@@ -117,11 +120,11 @@ export function normSport(x) {
   const endTime = findKey(x, ["endTime", "scheduledEnd"]) ?? "";
   const embedHtml = x.videos?.find?.((v) => v?.embed)?.embed || x.embed || "";
   const embedUrl = typeof embedHtml === "string" ? (embedHtml.match(/\bsrc=["']([^"']+)["']/i)?.[1] || (/^https?:\/\//i.test(embedHtml) ? embedHtml : "")) : "";
-  const media = typeof x.media === "string" ? x.media : sourceUrl || x.playPath || x.streamPath || x.liveSourceUrl || embedUrl || (ytId ? `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0` : "") || findUrl(x, /proxy|m3u8|hls|stream|media|play|video|url/i) || "";
+  const media = typeof x.media === "string" ? x.media : replayMediaUrl || sourceUrl || x.playPath || x.streamPath || x.liveSourceUrl || embedUrl || (ytId ? `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0` : "") || findUrl(x, /proxy|m3u8|hls|stream|media|play|video|url/i) || "";
   const homeArt = x.homeLogo ?? homeObj?.logo ?? homeObj?.avatar ?? homeObj?.image;
   const awayArt = x.awayLogo ?? awayObj?.logo ?? awayObj?.avatar ?? awayObj?.image;
   const leagueArt = x.leagueItem?.avatar ?? x.leagueItem?.logo;
-  const isHighlight = Boolean(x.highlight || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || (sourceUrl && /youtube\.com|youtu\.be|g-video|\.(?:mp4|m3u8|webm)(?:[?#]|$)|\/embed\//i.test(String(sourceUrl))) || embedUrl || ytId || /highlight|replay/i.test(`${x.type || ""} ${x.title || ""} ${ytSnippet.title || ""}`));
+  const isHighlight = Boolean(x.highlight || replayEntry || x.videoUrl || x.playUrl || x.replayUrl || x.highlightUrl || (sourceUrl && /youtube\.com|youtu\.be|g-video|\.(?:mp4|m3u8|webm)(?:[?#]|$)|\/embed\//i.test(String(sourceUrl))) || embedUrl || ytId || /highlight|replay/i.test(`${x.type || ""} ${x.title || ""} ${ytSnippet.title || ""}`));
   const videoPoster = img(x.poster ?? x.cover ?? x.thumbnail ?? x.thumbnailUrl ?? x.image ?? x.imageUrl ?? ytSnippet.thumbnails?.high ?? ytSnippet.thumbnails?.medium ?? ytSnippet.thumbnails?.default) || (ytId ? `https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/hqdefault.jpg` : "");
   const poster = videoPoster || (!isHighlight ? img(homeArt ?? awayArt ?? x.logo ?? x.leagueLogo ?? leagueArt) || findUrl(x, /logo|crest|badge|team|image|thumb/i) : "") || "";
   const live = (/live|living|ongoing|matchin|progress/i.test(status) && !/ended|finish|notstart|unlive/i.test(status))

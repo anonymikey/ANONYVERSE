@@ -105,6 +105,7 @@ export async function GET(request) {
       if (m.k !== "sport") return pickList(d).length > 0;
       const candidates = youtubeOp ? youtubeItems(op, d) : pickSportList(d);
       if (op === "sports-highlights") return candidates.some((item) => { const highlight = normSport(item); return highlight.highlight && highlight.media && highlight.poster; });
+      if (op === "sports-replays") return candidates.some((item) => { const replay = normSport(item); return Boolean(replay.media); });
       return candidates.length > 0;
     } });
     const items = [], seen = new Set();
@@ -115,6 +116,7 @@ export async function GET(request) {
         if (op === "latest-series" && type && !["2", "tv", "series", "show"].includes(type)) continue;
         const it = m.k === "chips" ? chip(x) : m.k === "sport" ? normSport(x) : m.k === "audio" ? normAudio(x, prov.id) : m.k === "ch1" || m.k === "ch2" ? normChannel(x, m.k, vars.country) : normTitle(x, m.k);
         if (op === "sports-highlights" && (!it.highlight || !it.media || !it.poster)) continue;
+        if (op === "sports-replays" && !it.media) continue;
         if (!(it.id || it.slug)) continue;
         const key = String(it.title ?? it.name).toLowerCase() + "|" + (it.year || it.id || it.slug);
         if (seen.has(key)) continue; seen.add(key); items.push({ ...it, p: prov.id });

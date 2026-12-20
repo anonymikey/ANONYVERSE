@@ -59,7 +59,7 @@ export const FRAMEX = {
     "anime-search": "/v1/animev2/search?q={q}&limit=30", "anime-episodes": "/v1/animev2/episodes?contentId={id}", "anime-stream": "/v1/animev2/stream?contentId={id}&episode={ep}&type={audio}",
     "tv-ke": "/v1/channels-v2/channels?country=ke", "tv-country": "/v1/channels-v2/channels?country={country}", countries: "/v1/channels-v2/countries",
     "tv1-stream": "/v1/channels-v2/stream?country=ke&channelId={id}", "tv2-stream": "/v1/channels-v2/stream?country={country}&channelId={id}",
-    "sports-live": "/v1/sports/ongoing", "sports-today": "/v1/sports/matches", "sports-replays": "/v1/sports/replays",
+    "sports-live": "/v1/sports/ongoing", "sports-today": "/v1/sports/matches", "sports-replays": "/v1/sports/replays", "sports-replay": "/v1/sports/replay?id={id}",
   },
 };
 
