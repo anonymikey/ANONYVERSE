@@ -838,7 +838,7 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
     if (cur.k === "sport" && hls) { st.textContent = "Live feed is catching up…"; if (Number.isFinite(hls.liveSyncPosition)) { vid.currentTime = hls.liveSyncPosition; vid.play().catch(() => {}); } else hls.startLoad(-1); armStall(); return; }
     if (++stalls > 4) { ld.classList.add("off"); st.textContent = "This source isn’t responding. Try a lower quality, another title, or tap Report."; return; }
     const rs = $("#res");
-    if (cur.k === "title" && rs.selectedIndex < rs.options.length - 1) { rs.selectedIndex++; if (cur) { cur.adaptive = false; cur.adaptiveDone = true; } st.textContent = `Slow stream, trying ${rs.value}p…`; refresh(); return; }
+    if (cur.k === "title" && rs.selectedIndex < rs.options.length - 1) { rs.selectedIndex++; if (cur) cur.adaptive = false; st.textContent = `Slow stream, trying ${rs.value}p…`; refresh(); return; }
     (cur.skip ||= []).push(lastS.provider); st.textContent = "This stream is slow, trying another…"; refresh();
   }, cur.k === "sport" && lastS.type === "hls" ? 12000 : 15000);
 }
@@ -853,8 +853,8 @@ function openPlayer(it, o = {}) {
   if (it.k === "audio") { musicRepeat.value = musicRepeatMode; musicMode.value = musicPlaybackMode; musicAuto.checked = musicAutoPlay; musicSave.textContent = ML.has(it) ? "Saved" : "Save track"; st.textContent = it.source ? "Direct audio source" : "Music video fallback · playback continues while you browse"; }
   if (it.k === "title" || it.k === "anime") {
     $("#res").value = "480";
-    cur.adaptive = true; cur.adaptiveUpgrading = false; cur.adaptiveDone = false; cur.adaptiveTimer = null;
-  } else { cur.adaptive = false; cur.adaptiveUpgrading = false; cur.adaptiveDone = true; cur.adaptiveTimer = null; }
+    cur.adaptive = true; cur.adaptiveBusy = false; cur.adaptiveTimer = null;
+  } else { cur.adaptive = false; cur.adaptiveBusy = false; cur.adaptiveTimer = null; }
   pl.classList.toggle("music-mode", it.k === "audio"); pl.classList.remove("compact"); updateMusicFloat(); syncMediaSession(); showD(pl, it.k !== "audio"); refresh(resumable() ? store.get(pkey()) : 0);
 }
 function updateMusicFloat() {
@@ -980,42 +980,34 @@ function setSource(s, pos, play) {
   } else { vid.src = s.url; vid.load(); }
 }
 async function upgradeResolution() {
-  if (!cur?.adaptive || cur.adaptiveUpgrading || cur.adaptiveDone) return;
+  if (!cur?.adaptive || cur.adaptiveBusy) return;
   const current = Number($("#res").value || 480);
   const next = current >= 1080 ? null : current >= 720 ? 1080 : 720;
-  if (!next) { cur.adaptiveDone = true; return; }
-  cur.adaptiveUpgrading = true;
+  if (!next) { cur.adaptive = false; return; }
+  cur.adaptiveBusy = true;
   const pos = vid.currentTime || 0;
   const play = !vid.paused;
-  const previousRes = $("#res").value;
-  const previousSource = lastS;
   $("#res").value = String(next);
   try {
     const s = await fetchPlay();
     const got = Number(s.resolution || next);
-    if (got <= current) {
-      $("#res").value = String(current);
-      cur.adaptiveDone = true;
-      cur.adaptiveUpgrading = false;
-      return;
-    }
+    if (got <= current) { $("#res").value = String(current); cur.adaptive = false; return; }
     lastS = s;
     setSource(s, pos, play);
     $("#res").value = String(got);
-    cur.adaptiveUpgrading = false;
-    if (got < 1080) scheduleAdaptiveUpgrade(); else cur.adaptiveDone = true;
+    if (got < 1080) scheduleAdaptiveUpgrade(); else cur.adaptive = false;
   } catch (e) {
-    $("#res").value = previousRes;
-    if (previousSource) setSource(previousSource, pos, play);
-    cur.adaptiveUpgrading = false;
-    cur.adaptiveDone = true;
+    $("#res").value = String(current);
+    cur.adaptive = false;
+  } finally {
+    cur.adaptiveBusy = false;
   }
 }
 function scheduleAdaptiveUpgrade() {
-  if (!cur?.adaptive || cur.adaptiveDone || cur.adaptiveUpgrading) return;
+  if (!cur?.adaptive || cur.adaptiveBusy) return;
   clearTimeout(cur.adaptiveTimer);
   cur.adaptiveTimer = setTimeout(() => {
-    if (cur?.adaptive && !cur.adaptiveDone && !cur.adaptiveUpgrading && vid.readyState >= 3 && !vid.paused) upgradeResolution();
+    if (cur?.adaptive && !cur.adaptiveBusy && vid.readyState >= 3 && !vid.paused) upgradeResolution();
   }, 8000);
 }
 async function refresh(resumeAt) {
@@ -1035,7 +1027,7 @@ function onFail() { if (!cur || !(vid.getAttribute("src") || hls)) return;
   if (cur.k === "audio" && musicPlaybackMode === "audio" && !cur.media) { ld.classList.add("off"); st.textContent = "This audio source is unavailable. Switch to Video mode or choose another track."; return; }
   if (lastS && lastS.type === "file" && !lastS.triedHls && window.Hls?.isSupported() && /m3u8|manifest|playlist/i.test(lastS.url)) { lastS.triedHls = true; setSource({ url: lastS.url, type: "hls" }, 0, true); return; } if (++fails > 3) { ld.classList.add("off"); st.textContent = "Playback keeps failing (" + mediaErr() + "). Try another quality or title."; return; } if (fails >= 2 && lastS?.provider) (cur.skip ||= []).push(lastS.provider); refresh(); }
 vid.addEventListener("error", onFail);
-vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); ld.hidden = true; pb.hidden = true; streamNotice.hidden = true; st.textContent = ""; updateMusicFloat(); if (cur?.adaptive && !cur.adaptiveDone && !cur.adaptiveUpgrading) scheduleAdaptiveUpgrade(); });
+vid.addEventListener("playing", () => { fails = 0; stalls = 0; clearTimeout(stallT); ld.classList.add("off"); ld.hidden = true; pb.hidden = true; streamNotice.hidden = true; st.textContent = ""; updateMusicFloat(); if (cur?.adaptive && !cur.adaptiveBusy) scheduleAdaptiveUpgrade(); });
 vid.addEventListener("pause", updateMusicFloat);
 vid.addEventListener("waiting", () => { ld.hidden = false; ld.classList.remove("off"); if (cur?.k === "sport") st.textContent = "Buffering the live feed…"; clearTimeout(cur?.adaptiveTimer); });
 vid.addEventListener("canplay", () => { ld.classList.add("off"); ld.hidden = true; });
@@ -1055,7 +1047,7 @@ vid.addEventListener("ended", () => {
 });
 pb.onclick = () => { pb.hidden = true; vid.play().catch(() => refresh()); };
 sportCentre.onclick = () => { if (!cur || cur.k !== "sport") return; const it = { ...cur }; pl.close(); openSportDetail(it); };
-$("#res").onchange = () => { if (cur) { cur.adaptive = false; cur.adaptiveDone = true; clearTimeout(cur.adaptiveTimer); } refresh(); };
+$("#res").onchange = () => { if (cur) { cur.adaptive = false; clearTimeout(cur.adaptiveTimer); } refresh(); };
 $("#next").onclick = () => { clearTimeout(nextT); if (!vid.ended) saveProg(); cur.ep++; cur.label = epLabel(cur.k, cur.se, cur.ep); $("#pMeta").textContent = [cur.label, sub(cur)].filter(Boolean).join(" · "); $("#next").hidden = !(cur.max && cur.ep < cur.max); refresh(store.get(pkey())); };
 $("#dl").onclick = async () => { try { const s = await api("/api/play", { k: cur.k, id: cur.id, resolution: $("#res").value, se: cur.se || "", ep: cur.ep || "", download: 1 }); location.href = s.url; } catch (e) { st.textContent = `Download failed (${e.message}).`; } };
 musicSave.onclick = () => { if (!cur) return; toast(ML.toggle(cur) ? "Saved to My Music" : "Removed from My Music"); musicSave.textContent = ML.has(cur) ? "Saved" : "Save track"; };
