@@ -13,7 +13,7 @@ function extract(k, d) {
     const streams = Array.isArray(d?.data?.streams) ? d.data.streams : (Array.isArray(d?.streams) ? d.streams : null);
     if (streams?.length) {
       const best = streams.reduce((a, b) => (Number(b?.resolutions) || 0) > (Number(a?.resolutions) || 0) ? b : a, streams[0]);
-      url = best?.url || best?.proxyUrl || findUrl(best, /^(url|link|stream|src|play)/i);
+      url = best?.proxyUrl || best?.url || findUrl(best, /^(url|link|stream|src|play)/i);
       type = url && typeOfUrl(url);
     } else {
       url = d?.hlsUrl ?? d?.url ?? findUrl(d, /^(url|link|stream|src|play)/i);
