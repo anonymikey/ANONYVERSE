@@ -127,18 +127,21 @@ export async function GET(request) {
       // one and drop the dead streams so users never reach "Couldn't start playback".
       let alive = [];
       if (live.length) {
-        let provider = null;
-        try { provider = (await loadConfig()).providers?.xcasper; } catch { provider = null; }
-        if (provider && provider.enabled !== false && provider.ops?.["sports-live-stream"]) {
-          const results = await Promise.allSettled(live.map((item) =>
-            callProvider(provider, "sports-live-stream", { id: item.id }, request, 4000)
-              .then((d) => { if (!d?.url) throw Object.assign(new Error("no stream url"), { status: 404 }); return item; })
-          ));
-          alive = live.filter((_, i) => {
-            const r = results[i];
-            return r.status === "fulfilled";
-          });
+        // FRAMEX live rows already carry short-lived proxy media URLs; XCasper rows still need a stream lookup.
+        const accepted = new Set(live.filter((item) => item.media));
+        const probed = live.filter((item) => !item.media && item.p === "xcasper");
+        if (probed.length) {
+          let provider = null;
+          try { provider = (await loadConfig()).providers?.xcasper; } catch { provider = null; }
+          if (provider && provider.enabled !== false && provider.ops?.["sports-live-stream"]) {
+            const results = await Promise.allSettled(probed.map((item) =>
+              callProvider(provider, "sports-live-stream", { id: item.id }, request, 4000)
+                .then((d) => { if (!d?.url) throw Object.assign(new Error("no stream url"), { status: 404 }); return item; })
+            ));
+            probed.forEach((item, i) => { if (results[i].status === "fulfilled") accepted.add(item); });
+          }
         }
+        alive = live.filter((item) => accepted.has(item));
       }
       if (alive.length) return json({ items: alive, kind: m.k }, 200, cache);
       const upcoming = await upcomingFixtures(request, date);

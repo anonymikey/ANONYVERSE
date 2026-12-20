@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { pickList, pickAudioList, pickSportList, findUrl, HttpError } from "./_lib.js";
 import { kv, toObj, persistent, storeState } from "./_store.js";
-import { loadConfig, saveConfig, callProvider, assertPublicUrl, safeUrl, OPS, DOMAINS, youtubeQuotaStatus } from "./_providers.js";
+import { loadConfig, saveConfig, callProvider, assertPublicUrl, safeUrl, framexOrigin, OPS, DOMAINS, youtubeQuotaStatus } from "./_providers.js";
 import { breaker } from "./_router.js";
 
 const TOKEN = () => (process.env.ADMIN_TOKEN || "").trim();
@@ -18,12 +18,8 @@ function authed(request) {
   return crypto.timingSafeEqual(Buffer.from(m[2], "hex"), Buffer.from(sig(+m[1]), "hex"));
 }
 const pub = (cfg) => ({
-  domains: Object.fromEntries(Object.entries(cfg.domains).map(([domain, d]) => [domain, {
-    ...d,
-    order: (d.order || []).filter((id) => id !== "framex"),
-    manual: d.manual === "framex" ? "" : d.manual,
-  }])),
-  providers: Object.fromEntries(Object.entries(cfg.providers).filter(([id]) => id !== "framex").map(([id, p]) => [id, { ...p, keySet: !p.auth?.env || !!process.env[p.auth.env] }]))
+  domains: Object.fromEntries(Object.entries(cfg.domains).map(([domain, d]) => [domain, { ...d }])),
+  providers: Object.fromEntries(Object.entries(cfg.providers).map(([id, p]) => [id, { ...p, keySet: !p.auth?.env || !!process.env[p.auth.env] }]))
 });
 
 function endpoints(j) {
@@ -118,7 +114,7 @@ async function handle(request) {
       return no({ totals: toObj(r[0]), log: (r[1] || []).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean), days: days.map((d, i) => ({ day: d, ...toObj(r[2 + i]) })) });
     }
     if (a === "cleanup-usage" && post) {
-      const retired = new Set(["framex", "rapidapi"]), days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
+      const retired = new Set(["rapidapi"]), days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
       const r = await kv([["HGETALL", "anv:u"], ["LRANGE", "anv:log", 0, 99], ...days.map((d) => ["HGETALL", "anv:d:" + d])]);
       const fields = (flat) => { const out = []; for (let i = 0; i < (flat || []).length; i += 2) if (retired.has(String(flat[i]).split("|")[0])) out.push(flat[i]); return out; };
       const cmds = [];
@@ -153,7 +149,7 @@ async function handle(request) {
     if (a === "probe" && post) {
       const cfg = await loadConfig(true), p = cfg.providers[body.provider];
       if (!p || !STREAM_OPS.includes(body.op)) return no({ error: "Pick a provider and a stream operation (stream, anime-stream, tv1-stream, tv2-stream, sports-stream or sports-live-stream)." }, 400);
-      const vars = { ...PV, ...(body.vars || {}) }, site = (process.env.SITE_URL || new URL(request.url).origin).replace(/\/$/, "");
+      const vars = { ...PV, ...(body.vars || {}) }, site = p.id === "framex" ? framexOrigin(request) : (process.env.SITE_URL || new URL(request.url).origin).replace(/\/$/, "");
       try {
         const d = await callProvider(p, body.op, vars, request, 10000);
         const url = d?.url ?? findUrl(d, /proxy|^url|stream|src|play/i) ?? findUrl(d, /embed/i);

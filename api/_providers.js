@@ -48,6 +48,21 @@ export const OPS = {
   "music-download-mp3": O("music", "raw", "url"), "music-download-mp4": O("music", "raw", "url"), "music-download-audio": O("music", "raw", "url"),
 };
 
+export const FRAMEX = {
+  id: "framex", name: "FRAMEX", builtin: true, enabled: true, base: "https://framex.wolvarex.com/api", origin: true, health: "/healthz",
+  auth: { type: "header", name: "X-API-Key", env: "FRAMEX_API_KEY" },
+  ops: {
+    trending: "/v1/movies/trending?page={page}", "popular-movies": "/v1/movies/popular?page={page}", "popular-series": "/v1/series/popular?page={page}",
+    "latest-movies": "/v1/movies/latest?page={page}", "latest-series": "/v1/series/latest?page={page}", upcoming: "/v1/movies/upcoming",
+    search: "/v1/search?q={q}&page={page}", "detail-path": "/v1/ids/detail-path?id={id}&type={type}", detail: "/v1/movies/{slug}",
+    stream: "/v1/stream-url?id={id}&type={type}&resolution={resolution}&se={se}&ep={ep}&lang={lang}",
+    "anime-search": "/v1/animev2/search?q={q}&limit=30", "anime-episodes": "/v1/animev2/episodes?contentId={id}", "anime-stream": "/v1/animev2/stream?contentId={id}&episode={ep}&type={audio}",
+    "tv-ke": "/v1/channels-v2/channels?country=ke", "tv-country": "/v1/channels-v2/channels?country={country}", countries: "/v1/channels-v2/countries",
+    "tv1-stream": "/v1/channels-v2/stream?country=ke&channelId={id}", "tv2-stream": "/v1/channels-v2/stream?country={country}&channelId={id}",
+    "sports-live": "/v1/sports/ongoing", "sports-today": "/v1/sports/matches", "sports-replays": "/v1/sports/replays",
+  },
+};
+
 export const DAVETECH = {
   id: "davetech", name: "Dave Tech Apis", builtin: true, enabled: true, base: "https://obitotechapis.devs.surf", check: "status", health: "/ping",
   auth: { type: "none" },
@@ -109,7 +124,7 @@ export const YOUTUBE = {
   },
 };
 
-const BUILTINS = { davetech: DAVETECH, xcasper: XCASPER, goalapi: GOALAPI, youtube: YOUTUBE };
+const BUILTINS = { framex: FRAMEX, davetech: DAVETECH, xcasper: XCASPER, goalapi: GOALAPI, youtube: YOUTUBE };
 const validCustomBase = (base) => { try { const u = new URL(String(base || "")); return u.protocol === "https:" && !!u.hostname; } catch { return false; } };
 
 /* ---- URL templates: {var} placeholders; a query pair is dropped when its variable is empty ---- */
@@ -265,6 +280,13 @@ export async function youtubeQuotaStatus() {
   };
 }
 
+// FRAMEX keys are bound to anonymiketech.com and its subdomains; use that domain even on preview or local hosts.
+export function framexOrigin(request) {
+  const allowed = (value) => /^https:\/\/([a-z0-9-]+\.)*anonymiketech\.com$/i.test(value || "");
+  const requestOrigin = request ? new URL(request.url).origin : "", configured = (process.env.SITE_URL || "").replace(/\/$/, "");
+  return allowed(requestOrigin) ? requestOrigin : allowed(configured) ? configured : "https://www.anonymiketech.com";
+}
+
 export async function callProvider(p, op, vars, request, timeout = 9000, raw = false) {
   const tpl = raw ? op : p.ops?.[op];
   if (!tpl) throw new HttpError(501, `${p.id}: "${op}" is not mapped`);
@@ -277,7 +299,10 @@ export async function callProvider(p, op, vars, request, timeout = 9000, raw = f
     if (!key) throw new HttpError(500, `${p.id}: environment variable ${a.env} is not set`);
     if (a.type === "query") url.searchParams.set(a.name || "key", key); else if (a.type === "bearer") headers.Authorization = "Bearer " + key; else headers[a.name || "X-API-Key"] = key;
   }
-  if (p.origin) { const site = process.env.SITE_URL || (request ? new URL(request.url).origin : ""); if (site) { headers.Origin = site.replace(/\/$/, ""); headers.Referer = headers.Origin + "/"; } }
+  if (p.origin) {
+    const site = p.id === "framex" ? framexOrigin(request) : (process.env.SITE_URL || (request ? new URL(request.url).origin : "")).replace(/\/$/, "");
+    if (site) { headers.Origin = site; headers.Referer = site + "/"; }
+  }
   if (p.id === "goalapi") await reserveGoalApiRequest();
   if (p.id === "xcasper" && op === "music-search") {
     const cached = await cachedXcasperMusic(url.toString());
@@ -341,41 +366,29 @@ let cache = null;
 export async function loadConfig(force) {
   if (!force && cache && Date.now() - cache.t < 15000) return cache.v;
   let st = {}; try { const [raw] = await kv([["GET", "anv:cfg"]]); if (raw) st = JSON.parse(raw); } catch {}
-  // Remove the retired provider from persisted admin state, including old routing references.
-  const retired = (st.providers && Object.prototype.hasOwnProperty.call(st.providers, "framex"))
-    || Object.values(st.domains || {}).some((d) => (d?.order || []).includes("framex") || d?.manual === "framex");
-  if (retired) {
-    const providers = Object.fromEntries(Object.entries(st.providers || {}).filter(([id]) => id !== "framex"));
-    const domains = Object.fromEntries(Object.entries(st.domains || {}).map(([domain, d]) => [domain, {
-      ...d,
-      order: (d?.order || []).filter((id) => id !== "framex"),
-      manual: d?.manual === "framex" ? "" : d?.manual,
-    }]));
-    st = { ...st, providers, domains };
-    try { await kv([["SET", "anv:cfg", JSON.stringify(st)]]); } catch {}
-  }
-  const invalidCustom = Object.entries(st.providers || {}).some(([id, p]) => !BUILTINS[id] && id !== "framex" && !validCustomBase(p?.base));
+  const invalidCustom = Object.entries(st.providers || {}).some(([id, p]) => !BUILTINS[id] && !validCustomBase(p?.base));
   if (invalidCustom) {
-    const providers = Object.fromEntries(Object.entries(st.providers || {}).filter(([id, p]) => BUILTINS[id] || id === "framex" || validCustomBase(p?.base)));
+    const providers = Object.fromEntries(Object.entries(st.providers || {}).filter(([id, p]) => BUILTINS[id] || validCustomBase(p?.base)));
     st = { ...st, providers };
     try { await kv([["SET", "anv:cfg", JSON.stringify(st)]]); } catch {}
   }
   const providers = {};
   for (const [id, preset] of Object.entries(BUILTINS)) {
     const saved = st.providers?.[id] || {};
-    const persistedOps = ["xcasper", "davetech", "goalapi"].includes(id)
+    const persistedOps = ["framex", "xcasper", "davetech", "goalapi"].includes(id)
       ? Object.fromEntries(Object.entries(saved.ops || {}).filter(([op]) => Object.prototype.hasOwnProperty.call(preset.ops, op)))
       : (saved.ops || {});
-    // XCasper is pinned to the currently verified v2 host; stale Redis state must not
-    // silently bring back the retired hostname or unverified playback templates.
+    // FRAMEX and XCasper are pinned to verified hosts; stale Redis state must not
+    // silently bring back an old hostname or unverified playback templates.
     providers[id] = {
       ...preset, ...saved, id,
-      base: id === "xcasper" ? preset.base : (saved.base || preset.base),
+      base: ["framex", "xcasper"].includes(id) ? preset.base : (saved.base || preset.base),
+      ...(id === "framex" ? { auth: preset.auth, origin: true } : {}),
       ops: { ...preset.ops, ...persistedOps },
       enabled: saved.enabled !== false,
     };
   }
-  for (const [id, p] of Object.entries(st.providers || {})) if (!BUILTINS[id] && id !== "framex" && validCustomBase(p?.base)) providers[id] = { ...p, id };
+  for (const [id, p] of Object.entries(st.providers || {})) if (!BUILTINS[id] && validCustomBase(p?.base)) providers[id] = { ...p, id };
   const domains = {};
   for (const d of DOMAINS) {
     const s = st.domains?.[d] || {};
@@ -387,16 +400,14 @@ export async function loadConfig(force) {
   const v = { providers, domains }; cache = { t: Date.now(), v }; return v;
 }
 async function cleanProvider(id, r) {
-  if (id === "framex") throw new HttpError(400, "That provider has been retired");
   if (!/^[a-z0-9-]{2,24}$/.test(id)) throw new HttpError(400, "Provider id: 2-24 characters, a-z 0-9 and dashes");
   if (BUILTINS[id]) {
     const preset = BUILTINS[id], ops = {};
     for (const [op, t] of Object.entries(r.ops || {})) {
       const s = String(t || "").trim();
       if (!s || !OPS[op] || !/^\/[^\s]{0,299}$/.test(s)) continue;
-      // XCasper playback is deliberately guarded; never resurrect a legacy stream mapping from Redis.
-      if (id === "xcasper" && !preset.ops[op]) continue;
-      if (["xcasper", "davetech", "goalapi"].includes(id) && !preset.ops[op]) continue;
+      // Built-in providers are locked to preset operations; never resurrect a retired mapping from Redis.
+      if (["framex", "xcasper", "davetech", "goalapi"].includes(id) && !preset.ops[op]) continue;
       ops[op] = s;
     }
     return { enabled: r.enabled !== false, ops };
@@ -411,6 +422,7 @@ async function cleanProvider(id, r) {
 export async function saveConfig(input) {
   const ids = Object.keys(input.providers || {}); if (ids.length > 12) throw new HttpError(400, "Up to 12 providers");
   const providers = {}; for (const id of ids) providers[id] = await cleanProvider(id, input.providers[id]);
+  providers.framex ||= { enabled: true, ops: {} };
   const domains = {}; for (const d of DOMAINS) { const s = input.domains?.[d] || {}; domains[d] = { mode: ["auto", "manual", "merge"].includes(s.mode) ? s.mode : "auto", order: (s.order || []).filter((i) => providers[i]).slice(0, 12), manual: s.manual && providers[s.manual] ? s.manual : "" }; }
   await kv([["SET", "anv:cfg", JSON.stringify({ providers, domains })]]); cache = null; return loadConfig(true);
 }

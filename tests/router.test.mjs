@@ -23,8 +23,8 @@ const { GET: liveTV } = await import("../api/live-tv.js");
 const { GET: play } = await import("../api/play.js");
 const { GET: trailer } = await import("../api/trailer.js");
 const { GET: sportsDetail } = await import("../api/sports-detail.js");
-const { normSport, normAudio, normTitle, pickAudioList, pickSportList, pickChipList, fail, HttpError } = await import("../api/_lib.js");
-const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, YOUTUBE, youtubeQuotaExhausted, blockYoutubeQuotaForToday, youtubeUnitsUsed, youtubeQuotaDay } = await import("../api/_providers.js");
+const { normSport, normAudio, normTitle, normChannel, pickAudioList, pickSportList, pickChipList, fail, HttpError } = await import("../api/_lib.js");
+const { callProvider, loadConfig, saveConfig, XCASPER, DAVETECH, GOALAPI, FRAMEX, YOUTUBE, youtubeQuotaExhausted, blockYoutubeQuotaForToday, youtubeUnitsUsed, youtubeQuotaDay } = await import("../api/_providers.js");
 const clearYoutubeGuards = async () => kv([["DEL", "anv:yt:cool"], ["DEL", `anv:yt:blocked:${youtubeQuotaDay()}`]]);
 const { GET: musicDownload, resultOf } = await import("../api/music-download.js");
 const admin = await import("../api/admin.js");
@@ -100,7 +100,7 @@ test("Live TV lists international broadcasters separately from Kenyan stations",
   } finally { globalThis.fetch = originalFetch; if (originalKey === undefined) delete process.env.YOUTUBE_API_KEY; else process.env.YOUTUBE_API_KEY = originalKey; }
 });
 
-test("live and upcoming sports use only XCasper", async () => {
+test("live and upcoming sports are limited to XCasper and FRAMEX", async () => {
   const live = await (await get("s=sports-live")).json();
   const upcoming = await (await get("s=sports-today")).json();
   assert.equal(live.fallback, "upcoming"); assert.equal(live.items[0].title, "Home vs Away"); assert.equal(live.items[0].p, "xcasper");
@@ -422,17 +422,42 @@ test("unverified XCasper playback operations stay disabled", async () => {
   assert.notEqual(r.status, 200);
 });
 
-test("retired provider state is removed from loaded routing configuration", async () => {
+test("FRAMEX is a built-in provider with pinned base and preset-only operations", async () => {
   await kv([["SET", "anv:cfg", JSON.stringify({
-    providers: { framex: { enabled: true, ops: { trending: "/retired" } }, backup: { id: "backup", base: "https://backup.example", ops: {} } },
-    domains: { movies: { order: ["framex", "backup"], manual: "framex" } },
+    providers: { framex: { enabled: true, base: "https://evil.example", ops: { bogus: "/retired", "sports-stream": "/wrong" } }, backup: { id: "backup", base: "https://backup.example", ops: {} } },
+    domains: { movies: { order: ["backup", "framex"], manual: "framex" } },
   })]]);
   const cfg = await loadConfig(true);
-  assert.equal(cfg.providers.framex, undefined);
-  assert.ok(!cfg.domains.movies.order.includes("framex"));
-  assert.notEqual(cfg.domains.movies.manual, "framex");
-  const [raw] = await kv([["GET", "anv:cfg"]]);
-  assert.doesNotMatch(raw, /framex/i);
+  assert.equal(cfg.providers.framex.base, "https://framex.wolvarex.com/api");
+  assert.equal(cfg.providers.framex.ops.trending, FRAMEX.ops.trending);
+  assert.equal(cfg.providers.framex.ops.stream, FRAMEX.ops.stream);
+  assert.equal(cfg.providers.framex.ops.bogus, undefined);
+  assert.equal(cfg.providers.framex.ops["sports-stream"], undefined);
+  assert.equal(cfg.providers.framex.ops["tv-ke"], "/v1/channels-v2/channels?country=ke");
+  assert.equal(cfg.providers.framex.ops["tv1-stream"], "/v1/channels-v2/stream?country=ke&channelId={id}");
+  assert.ok(!FRAMEX.ops["tv1-stream"].startsWith("/v1/channels/"));
+  assert.equal(cfg.providers.framex.auth.env, "FRAMEX_API_KEY");
+  assert.ok(cfg.domains.movies.order.includes("framex"));
+});
+test("FRAMEX calls send the API key header and stream requests carry TMDB id and type", async () => {
+  const original = globalThis.fetch, originalKey = process.env.FRAMEX_API_KEY, calls = [];
+  process.env.FRAMEX_API_KEY = "test-framex-key";
+  globalThis.fetch = async (url, opts) => { calls.push({ url: String(url), headers: opts.headers }); return Response.json({ url: "https://cdn.framex.example/stream.m3u8", expiresIn: 600 }); };
+  try {
+    const data = await callProvider(FRAMEX, "stream", { id: "550", type: "movie", resolution: "1080" }, new Request("https://anonymiketech.com/"));
+    assert.equal(data.url, "https://cdn.framex.example/stream.m3u8");
+    const call = calls[0];
+    assert.equal(call.headers["X-API-Key"], "test-framex-key");
+    assert.match(call.url, /\/api\/v1\/stream-url\?id=550&type=movie&resolution=1080/);
+    assert.ok(!call.url.includes("se=") && !call.url.includes("ep="));
+    // Preview and other hosts still send the domain FRAMEX accepts.
+    await callProvider(FRAMEX, "stream", { id: "550", type: "movie" }, new Request("https://anonyverse.vercel.app/"));
+    assert.equal(calls[1].headers.Origin, "https://www.anonymiketech.com");
+    assert.equal(calls[1].headers.Referer, "https://www.anonymiketech.com/");
+  } finally {
+    globalThis.fetch = original;
+    if (originalKey === undefined) delete process.env.FRAMEX_API_KEY; else process.env.FRAMEX_API_KEY = originalKey;
+  }
 });
 test("admin saves keep XCasper playback guarded", async () => {
   await saveConfig({
@@ -707,4 +732,109 @@ test("GOAL API stops at 1,000 requests and video fallback moves to YouTube", asy
   globalThis.fetch = old;
   assert.equal(highlights.items[0].id, "fallback-video"); assert.equal(highlights.items[0].p, "youtube");
   assert.deepEqual(live.items, []); assert.equal(live.fallback, "");
+});
+
+test("FRAMEX payloads normalize into title, sports and channel cards", () => {
+  const movie = normTitle({ id: "550", subjectId: "550", slug: "movie-550", detailPath: "movie-550", subjectType: 1, title: "Fight Club", year: "1999", poster: "https://image.tmdb.org/t/p/w500/fc.jpg", type: "movie" });
+  assert.equal(movie.id, "550"); assert.equal(movie.slug, "movie-550"); assert.equal(movie.type, "movie");
+  const show = normTitle({ id: "1396", subjectId: "1396", slug: "tv-1396", title: "Breaking Bad", year: "2008", type: "series" });
+  assert.equal(show.id, "1396"); assert.equal(show.slug, "tv-1396"); assert.equal(show.type, "series");
+  assert.equal(normTitle({ id: "naruto-oe7a3", title: "Naruto", coverImage: "https://img.example/n.jpg", seasonYear: 2002 }).id, "naruto-oe7a3");
+  const replay = normSport({
+    id: "4571624532196345704", team1: { name: "Liverpool", avatar: "https://img.example/liv.png", score: "2" }, team2: { name: "Tottenham Hotspur", avatar: "https://img.example/tot.png", score: "1" },
+    status: "MatchEnded", statusLive: "UnLive", league: "Premier League", startTime: "1797701400000", teamMatchInfo1: { score: "2" }, teamMatchInfo2: { score: "1" },
+    media: [{ type: "replay", source: "replay", proxyUrl: "https://framex.example/api/v1/proxy/relay?url=replay" }],
+  });
+  assert.equal(replay.title, "Liverpool vs Tottenham Hotspur"); assert.equal(replay.sub, "Premier League"); assert.equal(replay.homeArt, "https://img.example/liv.png");
+  assert.equal(replay.media, "https://framex.example/api/v1/proxy/relay?url=replay"); assert.equal(replay.live, false); assert.deepEqual(replay.score, { home: "2", away: "1" });
+  const grouped = pickSportList({ code: 0, data: { list: [{ league: { name: "PL" }, matchList: [{ id: "m1", team1: { name: "A" }, team2: { name: "B" }, status: "MatchNotStart" }] }] } });
+  assert.equal(grouped.length, 1);
+  const channel = normChannel({ id: "qrF5SmJtak0Ry4", name: "Akili Kids!", country: "ke", streamType: "hls", streamUrl: "https://upstream.example/a.m3u8" }, "ch1", "");
+  assert.equal(channel.id, "qrF5SmJtak0Ry4"); assert.equal(channel.title, "Akili Kids!");
+  assert.deepEqual(pickChipList({ data: { KE: { country: "Kenya", channelCount: 12 }, US: { country: "United States", channelCount: 5 } } }).map((x) => [x.name, x.code]), [["Kenya", "ke"], ["United States", "us"]]);
+});
+
+test("FRAMEX detail maps cast portraits and season episode counts", async () => {
+  const original = globalThis.fetch, originalKey = process.env.FRAMEX_API_KEY;
+  const [raw] = await kv([["GET", "anv:cfg"]]);
+  process.env.FRAMEX_API_KEY = "framex-test-key";
+  await kv([["SET", "anv:cfg", JSON.stringify({ providers: { framex: { enabled: true, ops: {} } }, domains: { movies: { mode: "auto", order: ["framex"] } } })]]);
+  globalThis.fetch = async (url) => String(url).includes("/v1/movies/tv-1396")
+    ? Response.json({ id: "1396", subjectId: "1396", slug: "tv-1396", title: "Breaking Bad", year: "2008", type: "series", rating: "8.962", genres: ["Drama"], seasons: [{ se: 1, maxEp: 7 }, { se: 2, maxEp: 13 }], cast: [{ id: "17419", name: "Bryan Cranston", character: "Walter White", portrait: "https://image.tmdb.org/t/p/w185/bb.jpg" }] })
+    : new Response("{}", { status: 404 });
+  try {
+    const { GET: detail } = await import("../api/detail.js");
+    const response = await detail(new Request("https://www.anonymiketech.com/api/detail?id=1396&type=series&slug=tv-1396&p=framex"));
+    const body = await response.json();
+    assert.equal(response.status, 200); assert.equal(body.title, "Breaking Bad"); assert.equal(body.rating, "8.962");
+    assert.equal(body.cast[0].image, "https://image.tmdb.org/t/p/w185/bb.jpg");
+    assert.equal(body.seasons[0].eps.length, 7); assert.equal(body.seasons[1].eps.length, 13);
+  } finally {
+    globalThis.fetch = original;
+    if (originalKey === undefined) delete process.env.FRAMEX_API_KEY; else process.env.FRAMEX_API_KEY = originalKey;
+    if (raw) await kv([["SET", "anv:cfg", raw]]); else await kv([["DEL", "anv:cfg"]]);
+  }
+});
+
+test("FRAMEX playback uses HLS, allowed Origin, anime and TVGarden relays", async () => {
+  const original = globalThis.fetch, originalKey = process.env.FRAMEX_API_KEY, calls = [];
+  const [raw] = await kv([["GET", "anv:cfg"]]);
+  process.env.FRAMEX_API_KEY = "framex-test-key";
+  await kv([["SET", "anv:cfg", JSON.stringify({ providers: { framex: { enabled: true, ops: {} } }, domains: { movies: { mode: "auto", order: ["framex"] }, anime: { mode: "auto", order: ["framex"] }, livetv: { mode: "auto", order: ["framex"] } } })]]);
+  globalThis.fetch = async (url, opts) => {
+    const target = String(url), headers = opts.headers || {}; calls.push({ url: target, headers });
+    if (target.includes("/v1/stream-url")) return Response.json({ url: "https://framex.wolvarex.com/api/bff/stream?x=1", hlsUrl: "https://framex.wolvarex.com/api/bff/hls?x=1", expiresIn: 600, expiresAt: "2026-12-20T07:02:58.059Z" });
+    if (target.includes("/v1/animev2/stream")) return Response.json({ data: { proxyUrl: "https://framex.wolvarex.com/api/v1/proxy/relay?url=anime", embedUrl: "https://plyr.animex.one/e/x", expiresIn: 600 } });
+    if (target.includes("/v1/channels-v2/stream")) return Response.json({ data: { streamUrl: "https://upstream.example/live.m3u8", proxyUrl: "https://framex.wolvarex.com/api/v1/proxy/relay?url=channel" } });
+    return new Response("#EXTM3U\n#EXT-X-VERSION:3\n", { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } });
+  };
+  try {
+    const movieResponse = await play(new Request("https://www.anonymiketech.com/api/play?k=title&id=550&p=framex&type=movie"));
+    const movie = await movieResponse.json();
+    assert.equal(movieResponse.status, 200); assert.equal(movie.provider, "framex");
+    assert.equal(movie.url, "https://framex.wolvarex.com/api/bff/hls?x=1"); assert.equal(movie.type, "hls");
+    assert.equal(movie.expiresIn, 600); assert.equal(movie.expiresAt, "2026-12-20T07:02:58.059Z");
+    const streamCall = calls.find((call) => call.url.includes("/v1/stream-url"));
+    assert.match(streamCall.url, /\/v1\/stream-url\?id=550&type=movie/); assert.equal(streamCall.headers["X-API-Key"], "framex-test-key"); assert.equal(streamCall.headers.Origin, "https://www.anonymiketech.com");
+    const anime = await (await play(new Request("https://www.anonymiketech.com/api/play?k=anime&id=naruto-oe7a3&p=framex&type=dub&ep=3"))).json();
+    assert.equal(anime.url, "https://framex.wolvarex.com/api/v1/proxy/relay?url=anime"); assert.equal(anime.type, "hls");
+    assert.ok(calls.some((call) => call.url.includes("/v1/animev2/stream?contentId=naruto-oe7a3&episode=3&type=dub")));
+    const kenya = await (await play(new Request("https://www.anonymiketech.com/api/play?k=ch1&id=qrF5SmJtak0Ry4&p=framex"))).json();
+    assert.equal(kenya.url, "https://framex.wolvarex.com/api/v1/proxy/relay?url=channel"); assert.equal(kenya.type, "hls");
+    assert.ok(calls.some((call) => call.url.includes("/v1/channels-v2/stream?country=ke&channelId=qrF5SmJtak0Ry4")));
+    const us = await (await play(new Request("https://www.anonymiketech.com/api/play?k=ch2&id=WjrhowHrclUdFI&p=framex&country=us"))).json();
+    assert.equal(us.url, "https://framex.wolvarex.com/api/v1/proxy/relay?url=channel");
+    assert.ok(calls.some((call) => call.url.includes("/v1/channels-v2/stream?country=us&channelId=WjrhowHrclUdFI")));
+  } finally {
+    globalThis.fetch = original;
+    if (originalKey === undefined) delete process.env.FRAMEX_API_KEY; else process.env.FRAMEX_API_KEY = originalKey;
+    if (raw) await kv([["SET", "anv:cfg", raw]]); else await kv([["DEL", "anv:cfg"]]);
+  }
+});
+
+test("FRAMEX live sports proxy rows survive and country maps become browse chips", async () => {
+  const original = globalThis.fetch, originalKey = process.env.FRAMEX_API_KEY;
+  const [raw] = await kv([["GET", "anv:cfg"]]);
+  process.env.FRAMEX_API_KEY = "framex-test-key";
+  await kv([["SET", "anv:cfg", JSON.stringify({ providers: { framex: { enabled: true, ops: {} } }, domains: { sports: { mode: "auto", order: ["framex"] }, livetv: { mode: "auto", order: ["framex"] } } })]]);
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    if (target.includes("/v1/sports/ongoing")) return Response.json({ code: 0, data: { matches: [{ id: "live-fx", team1: { name: "Home", avatar: "https://img.example/h.png" }, team2: { name: "Away", avatar: "https://img.example/a.png" }, status: "MatchIng", statusLive: "Living", league: "Premier League", startTime: String(Date.now() - 600000), media: [{ type: "live", source: "live", proxyUrl: "https://framex.example/api/v1/proxy/relay?url=live" }] }] } });
+    if (target.includes("/v1/channels-v2/countries")) return Response.json({ data: { KE: { country: "Kenya", channelCount: 12 }, US: { country: "United States", channelCount: 1549 } } });
+    if (target.includes("/v1/channels-v2/channels?country=ke")) return Response.json({ data: [{ id: "qrF5SmJtak0Ry4", name: "Akili Kids!", country: "ke", streamType: "hls", streamUrl: "https://upstream.example/a.m3u8" }], country: "ke" });
+    return new Response("{}", { status: 404 });
+  };
+  try {
+    const live = await (await get("s=sports-live")).json();
+    assert.equal(live.items[0].title, "Home vs Away"); assert.equal(live.items[0].p, "framex");
+    assert.equal(live.items[0].media, "https://framex.example/api/v1/proxy/relay?url=live");
+    const countries = await (await get("s=countries")).json();
+    assert.deepEqual(countries.items.map((x) => [x.name, x.slug]), [["Kenya", "ke"], ["United States", "us"]]);
+    const channels = await (await get("country=ke")).json();
+    assert.equal(channels.items[0].title, "Akili Kids!"); assert.equal(channels.items[0].k, "ch2");
+  } finally {
+    globalThis.fetch = original;
+    if (originalKey === undefined) delete process.env.FRAMEX_API_KEY; else process.env.FRAMEX_API_KEY = originalKey;
+    if (raw) await kv([["SET", "anv:cfg", raw]]); else await kv([["DEL", "anv:cfg"]]);
+  }
 });

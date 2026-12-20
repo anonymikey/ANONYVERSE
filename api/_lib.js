@@ -9,7 +9,7 @@ export const json = (data, status = 200, cache = "no-store") =>
 export const fail = (e) => {
   const status = e.status || 502;
   const message = e instanceof HttpError ? e.message : "Upstream error";
-  const sensitive = /xcasper|goalapi|davetech|youtube|environment variable|api.?key|authorization|bearer|source(s)? failed/i.test(message);
+  const sensitive = /framex|xcasper|goalapi|davetech|youtube|environment variable|api.?key|authorization|bearer|source(s)? failed/i.test(message);
   return json({ error: sensitive || status >= 500 || [401, 403, 429].includes(status) ? "Content is temporarily unavailable. Please try again shortly." : message }, status);
 };
 
@@ -28,6 +28,8 @@ export function pickChipList(d, out = [], depth = 0) {
   if (Array.isArray(d)) { for (const x of d) pickChipList(x, out, depth + 1); return out; }
   if (typeof d !== "object") return out;
   if ((d.name || d.title) && (d.slug || d.id || d.code || d.browseId || d.params || d.path)) out.push(d);
+  // Country maps such as { "US": { country: "United States", ... } } become usable country chips.
+  if (out.length === 0) for (const [k, v] of Object.entries(d)) if (/^[A-Z]{2}$/.test(k) && v && typeof v === "object" && typeof v.country === "string") out.push({ name: v.country, code: k.toLowerCase() });
   for (const [k, v] of Object.entries(d)) if (["shelves", "sections", "items", "results", "data", "result", "links"].includes(k)) pickChipList(v, out, depth + 1);
   return out;
 }

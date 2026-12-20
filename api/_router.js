@@ -14,7 +14,7 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   if (d.mode === "manual") list = eligible.filter((p) => p.id === d.manual);
   else { list = d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean); eligible.forEach((p) => !list.includes(p) && list.push(p)); }
   if (domain === "sports" && ["sports-live", "sports-today"].includes(op)) {
-    list = eligible.filter((provider) => provider.id === "xcasper");
+    list = eligible.filter((provider) => provider.id === "xcasper" || provider.id === "framex");
   } else if (domain === "sports" && d.mode === "manual") {
     const preferred = [...eligible.filter((p) => p.id === "goalapi"), ...list, ...d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean), ...eligible];
     list = [...new Map(preferred.map((provider) => [provider.id, provider])).values()];

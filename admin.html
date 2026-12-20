@@ -153,7 +153,7 @@ $("#main").addEventListener("click",async e=>{
   if(act==="test"){S.testP=id;return go("Tester")}
   if(act==="up"||act==="down"){const d=b.dataset.d,o=S.cfg.domains[d].order,i=o.indexOf(b.dataset.p),j=i+(act==="up"?-1:1);if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];return V.Routing()}
   if(act==="runhealth"){b.disabled=true;b.textContent="Checking…";try{S.health=await api("health",{});V.Health()}catch(er){toast(er.message)}}
-  if(act==="cleanupusage"){if(!confirm("Remove legacy FrameX and RapidAPI usage metrics? Active provider metrics will not be changed."))return;b.disabled=true;try{const r=await api("cleanup-usage",{});toast(`Removed ${r.removed.aggregateFields+r.removed.dailyFields} legacy counters and ${r.removed.logEntries} log entries`);return go("Overview")}catch(er){toast(er.message);b.disabled=false}}
+  if(act==="cleanupusage"){if(!confirm("Remove legacy RapidAPI usage metrics? Active provider metrics will not be changed."))return;b.disabled=true;try{const r=await api("cleanup-usage",{});toast(`Removed ${r.removed.aggregateFields+r.removed.dailyFields} legacy counters and ${r.removed.logEntries} log entries`);return go("Overview")}catch(er){toast(er.message);b.disabled=false}}
   if(act==="discover")return discover();
   if(act==="use"){const row=b.closest("tr"),op=row.querySelector("select").value,prov=$("#epProv").value,i=+row.dataset.i,ep=S.disc.endpoints[i];const params=(ep.params||[]).map(x=>`${x}={${x}}`).join("&");S.cfg.providers[prov].ops[op]=ep.path+(params?"?"+params:"");return saveCfg(`Mapped ${op}`)}
   if(act==="runtest")return runTest();

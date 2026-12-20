@@ -2,7 +2,7 @@ import { json, fail, pickList, findKey, img, limited, HttpError } from "./_lib.j
 import { session, findMatch } from "./_router.js";
 
 const arr = (v) => (Array.isArray(v) ? v : []);
-const person = (x) => ({ name: x.name ?? x.actorName ?? x.title ?? "", character: x.character ?? x.characterName ?? x.role ?? "", image: img(x.avatarUrl ?? x.avatar ?? x.image ?? x.photo ?? x.profile ?? x.headshot ?? x.cover) });
+const person = (x) => ({ name: x.name ?? x.actorName ?? x.title ?? "", character: x.character ?? x.characterName ?? x.role ?? "", image: img(x.avatarUrl ?? x.avatar ?? x.image ?? x.photo ?? x.profile ?? x.portrait ?? x.headshot ?? x.cover) });
 const mins = (v) => { const n = Number(v); if (!n) return typeof v === "string" ? v : ""; const m = n > 1000 ? Math.round(n / 60) : n; return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 
 function shape(d) {
@@ -27,7 +27,7 @@ function shape(d) {
 export async function GET(request) {
   if (limited(request, 80)) return json({ error: "Too many requests. Please slow down a little." }, 429);
   const p = new URL(request.url).searchParams, id = p.get("id") || "", anime = p.get("k") === "anime";
-  const pref = (p.get("p") || "").toLowerCase(), title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4);
+  const pref = (p.get("p") || "").toLowerCase(), title = (p.get("title") || "").slice(0, 120), year = (p.get("year") || "").slice(0, 4), type = /series|show|tv|^2$/i.test(p.get("type") || "") ? "tv" : "movie";
   if (!/^[\w-]{1,64}$/.test(id)) return json({ error: "Invalid id" }, 400);
   let S, last;
   try {
@@ -40,8 +40,8 @@ export async function GET(request) {
           const eps = pickList(await S.call(prov, "anime-episodes", { id: pid })).map((x, i) => ({ n: Number(x.episode ?? x.number ?? x.ep ?? x.episodeNumber ?? i + 1), title: x.title ?? x.name ?? "", image: img(x.image ?? x.thumbnail ?? x.cover), overview: x.description ?? x.overview ?? "", dub: x.hasDub === true }));
           return json({ seasons: [{ se: 1, eps }], hasDub: eps.some((e) => e.dub), cast: [], genres: [] }, 200, "public, s-maxage=300");
         }
-        if (!/^[\w.-]{1,160}$/.test(slug) && prov.ops["detail-path"]) slug = String(findKey(await S.call(prov, "detail-path", { id: pid }), ["detailPath", "path", "slug"]) ?? "");
-        return json(shape(await S.call(prov, "detail", { slug, id: pid })), 200, "public, s-maxage=300, stale-while-revalidate=1800");
+        if (!/^[\w.-]{1,160}$/.test(slug) && prov.ops["detail-path"]) slug = String(findKey(await S.call(prov, "detail-path", { id: pid, type }), ["detailPath", "path", "slug"]) ?? "");
+        return json(shape(await S.call(prov, "detail", { slug, id: pid, type })), 200, "public, s-maxage=300, stale-while-revalidate=1800");
       } catch (e) { last = e; }
     }
     throw last || new HttpError(404, "Details unavailable");
