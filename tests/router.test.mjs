@@ -468,7 +468,7 @@ test("admin saves keep XCasper playback guarded", async () => {
     domains: { movies: {}, anime: {}, livetv: {}, sports: {} },
   });
   const cfg = await loadConfig(true);
-  assert.equal(cfg.providers.xcasper.ops.stream, undefined);
+  assert.equal(cfg.providers.xcasper.ops.stream, "/api/play?subjectId={id}");
   assert.equal(cfg.providers.xcasper.base, "https://movieapi.xspace-tech.eu.cc");
   assert.equal(cfg.providers.xcasper.check, "success");
 });

@@ -9,7 +9,17 @@ const sportDate = (v) => { const s = String(v || ""); if (/^\d{4}-\d{2}-\d{2}$/.
 
 function extract(k, d) {
   let url, type, expiresIn = findKey(d, ["expiresIn"]), expiresAt = findKey(d, ["expiresAt"]);
-  if (k === "title") { url = d?.hlsUrl ?? d?.url ?? findUrl(d, /^(url|link|stream|src|play)/i); type = url && typeOfUrl(url); }
+  if (k === "title") {
+    const streams = Array.isArray(d?.data?.streams) ? d.data.streams : (Array.isArray(d?.streams) ? d.streams : null);
+    if (streams?.length) {
+      const best = streams.reduce((a, b) => (Number(b?.resolutions) || 0) > (Number(a?.resolutions) || 0) ? b : a, streams[0]);
+      url = best?.url || best?.proxyUrl || findUrl(best, /^(url|link|stream|src|play)/i);
+      type = url && typeOfUrl(url);
+    } else {
+      url = d?.hlsUrl ?? d?.url ?? findUrl(d, /^(url|link|stream|src|play)/i);
+      type = url && typeOfUrl(url);
+    }
+  }
   else if (k === "audio") { url = d?.url ?? findUrl(d, /^(url|link|stream|audio|src|play)/i); type = url && typeOfUrl(url); }
   else if (k === "anime") { url = findUrl(d, /proxy/i) || findUrl(d, /^(url|stream|hls|src)/i); type = url && typeOfUrl(url); if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }
   else if (k === "ch1") { url = findUrl(d, /proxy/i) || findUrl(d, /^(url|stream|hls|src)/i); type = url && "hls"; if (!url) { url = findUrl(d, /embed/i); type = "embed"; } }

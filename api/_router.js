@@ -77,17 +77,28 @@ export async function runList(request, domain, op, vars, { prefer, skip, accept 
 
 // Finds the same title on another provider (exact title match only, so we never play the wrong movie).
 export async function findMatch(S, prov, op, title, year) {
-  const base = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+(?:s\d{1,3}|season\s+\d{1,3})$/i, "").trim();
-  const n = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const stripSeasons = (s) => {
+    let out = norm(s);
+    let previous;
+    do {
+      previous = out;
+      out = out.replace(/\s+(?:s\d{1,3}|season\s*\d{1,3}|episode\s*\d{1,3})$/i, "").trim();
+    } while (out !== previous);
+    // Titles such as "Breaking Bad S1-S5" normalise to "breaking bad s1 s5"; remove every trailing season token.
+    out = out.replace(/(?:\s+s\d{1,3})+$/i, "").trim();
+    return out;
+  };
+  const base = stripSeasons;
   const search = async (q) => pickList(await S.call(prov, op, { q, page: 1 })).map((x) => normTitle(x, "title")).filter((x) => x.id);
   let list = await search(title);
-  const t = n(title);
-  const exact = list.find((x) => n(x.title) === t && (!year || !x.year || String(x.year) === year)) || list.find((x) => n(x.title) === t);
+  const t = norm(title);
+  const exact = list.find((x) => norm(x.title) === t && (!year || !x.year || String(x.year) === year)) || list.find((x) => norm(x.title) === t);
   if (exact) return exact;
   const stripped = base(title);
-  if (stripped !== t) {
+  if (stripped && stripped !== t) {
     try { list = await search(stripped); } catch { list = []; }
-    const wantSeries = /s\d{1,3}|season\s+\d{1,3}/i.test(String(title));
+    const wantSeries = /s\d{1,3}|season\s*\d{1,3}/i.test(t);
     const candidates = list.filter((x) => base(x.title) === stripped);
     return candidates.find((x) => wantSeries && /series|show|tv|^2$/i.test(String(x.type || "")))
       || candidates.find((x) => !year || !x.year || String(x.year) === year)

@@ -84,6 +84,7 @@ export const XCASPER = {
     trending: "/api/trending?page={page}&perPage=40", "popular-movies": "/api/hot",
     "popular-series": "/api/trending?page={page}&perPage=40", "latest-movies": "/api/trending?page={page}&perPage=40", "latest-series": "/api/trending?page={page}&perPage=40", search: "/api/search?keyword={q}&page={page}&perPage=40&subjectType=0",
     detail: "/api/detail?subjectId={id}", upcoming: "/api/coming-soon",
+    stream: "/api/play?subjectId={id}&se={se}&ep={ep}",
     "sports-live": "/api/live", "sports-today": "/api/live/schedule", "sports-replays": "/api/sportz/replays?date={date}",
     "sports-home": "/api/sportz/homepage", "sports-leagues": "/api/live/leagues",
     "sports-news": "/api/sportz/news?page={page}", "sports-fixtures": "/api/sportz/fixtures?date={date}",
