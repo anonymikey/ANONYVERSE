@@ -62,16 +62,26 @@ export async function GET(request) {
   let S, last;
   try {
     S = await session(request, domain, op, { prefer: pref, skip });
+    const baseRes = RES.has(p.get("resolution")) ? p.get("resolution") : "1080";
+    // Try the requested quality first, then fall back to lower qualities so a title that lacks 1080p still plays.
+    const resOrder = ["1080", "720", "480", "360"].slice(["1080", "720", "480", "360"].indexOf(baseRes));
+    const resolutions = k === "title" ? resOrder : [baseRes];
     for (const prov of S.list) {
       try {
         let pid = id;
         if (pref && prov.id !== pref) { if (!(k === "title" || k === "anime") || !title) continue; const m = await findMatch(S, prov, k === "anime" ? "anime-search" : "search", title, year); if (!m) continue; pid = m.id; }
         const playbackId = op === "stream-showbox" ? (p.get("slug") || pid) : pid;
-        const d = await S.call(prov, op, { id: playbackId, resolution: RES.has(p.get("resolution")) ? p.get("resolution") : "1080", se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv|^2$/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
-        const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
-        { const probe = await verifyStream(r.url, r.type); if (probe?.type) r.type = probe.type; }
-        if (liveKey && r.type === "hls") await storeLiveStream(liveKey, { url: r.url, type: r.type, provider: prov.id });
-        return json({ ...r, provider: prov.id, matched: Boolean(pref && prov.id !== pref) });
+        let lastErr;
+        for (const res of resolutions) {
+          try {
+            const d = await S.call(prov, op, { id: playbackId, resolution: res, se: num(p.get("se")), ep: num(p.get("ep")) || (k === "anime" ? "1" : undefined), download: p.get("download") === "1" ? "1" : undefined, lang: p.get("lang") || undefined, type: k === "title" ? (/series|show|tv|^2$/i.test(contentType) ? "tv" : "movie") : (p.get("type") || "tv"), audio: p.get("type") === "dub" ? "dub" : "sub", country, sportType: (p.get("sportType") || "football").slice(0, 30), date: sportDate(p.get("date")) });
+            const r = extract(k, d); if (!r.url) throw new HttpError(502, `${prov.id}: no playable stream returned`);
+            { const probe = await verifyStream(r.url, r.type); if (probe?.type) r.type = probe.type; }
+            if (liveKey && r.type === "hls") await storeLiveStream(liveKey, { url: r.url, type: r.type, provider: prov.id });
+            return json({ ...r, resolution: res, provider: prov.id, matched: Boolean(pref && prov.id !== pref) });
+          } catch (e) { lastErr = e; }
+        }
+        throw lastErr || new HttpError(502, `${prov.id}: no playable stream returned`);
       } catch (e) { last = e; }
     }
     throw last || new HttpError(502, "No stream source could play this title");
