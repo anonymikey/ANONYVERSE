@@ -65,7 +65,7 @@ export async function GET(request) {
     const baseRes = RES.has(p.get("resolution")) ? p.get("resolution") : "1080";
     // Try the requested quality first, then fall back to lower qualities so a title that lacks 1080p still plays.
     const resOrder = ["1080", "720", "480", "360"].slice(["1080", "720", "480", "360"].indexOf(baseRes));
-    const resolutions = k === "title" ? resOrder : [baseRes];
+    const resolutions = (k === "title" || k === "anime") ? resOrder : [baseRes];
     for (const prov of S.list) {
       try {
         let pid = id;
