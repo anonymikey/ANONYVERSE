@@ -494,7 +494,10 @@ function viewGrid(name, root) {
 
 function viewAnime(root) {
   const titles = ["One Piece", "Naruto", "Bleach", "Jujutsu Kaisen", "Demon Slayer", "Attack on Titan", "Dragon Ball", "Black Clover", "Solo Leveling", "My Hero Academia", "Tokyo Revengers", "Chainsaw Man"];
-  root.innerHTML = `<section class="sec"><h2>Anime</h2><p class="msg">Browse popular anime. Tap a title to open its episodes.</p></section>`;
+  root.innerHTML = `<section class="sec"><h2>Anime</h2><p class="msg">Browse popular and latest anime. Tap a title to open its episodes.</p></section>`;
+  root.append(mkRow("Latest anime (2026)", { anime: "2026" }, { optional: 1 }));
+  root.append(mkRow("Latest anime (2025)", { anime: "2025" }, { optional: 1 }));
+  root.append(mkRow("Popular anime", { anime: "anime" }, { optional: 1 }));
   titles.forEach((t) => root.append(mkRow(t, { anime: t }, { optional: 1 })));
 }
 let qSeq = 0;
