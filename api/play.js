@@ -75,5 +75,5 @@ export async function GET(request) {
       } catch (e) { last = e; }
     }
     throw last || new HttpError(502, "No stream source could play this title");
-  } catch (e) { return fail(e); } finally { await S?.done(); }
+  } catch (e) { if (p.get("debug") === "1") return json({ error: e.message || String(e), status: e.status || 502 }, e.status || 502); return fail(e); } finally { await S?.done(); }
 }
