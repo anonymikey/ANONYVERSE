@@ -1084,6 +1084,12 @@ function syncMediaSession() {
   for (const [action, handler] of Object.entries({ play: () => vid.play().catch(() => refresh()), pause: () => vid.pause(), nexttrack: () => { const queue = MQ.all(); const n = queue.shift(); if (n) { MQ.set(queue); openPlayer(n); } }, previoustrack: () => { vid.currentTime = 0; } })) try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
 }
 $("#pip").onclick = () => document.pictureInPictureEnabled && !vid.hidden && vid.requestPictureInPicture().catch(() => {});
+try { vid.autoPictureInPicture = true; } catch {}
+addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "hidden" || !cur || vid.hidden || vid.paused) return;
+  if (!document.pictureInPictureEnabled || document.pictureInPictureElement) return;
+  vid.requestPictureInPicture?.().catch(() => {});
+});
 const closePlayer = () => { if (cur?.k === "audio") { pl.classList.add("compact"); updateMusicFloat(); return; } pl.close(); };
 $("#pclose").onclick = closePlayer; pl.addEventListener("click", (e) => { if (e.target === pl) closePlayer(); });
 pl.addEventListener("close", () => { clearTimeout(nextT); clearTimeout(stallT); if (cur?.adaptiveTimer) clearTimeout(cur.adaptiveTimer); if (cur && vid.currentTime > 5) saveProg(); cur = null; pl.classList.remove("music-mode", "compact"); musicCtl.hidden = true; musicFloat.hidden = true; clean(); vid.pause(); vid.removeAttribute("src"); vid.load(); frm.removeAttribute("src"); frm.hidden = true; vid.hidden = false; });
