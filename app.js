@@ -288,7 +288,7 @@ function viewHome(root) {
   add("Trending now", { s: "trending" });
   const liveSports = mkRow("Live sports now", { s: "sports-live" }, { optional: 1, onItems: (items, d) => { if (d?.fallback === "upcoming") liveSports.querySelector("h3").textContent = "Kicking off soon"; } });
   root.append(liveSports);
-  add("Live TV", { s: "tv-ke" }, { optional: 1 });
+  const liveTvHome = document.createElement("section"); liveTvHome.className = "sec"; liveTvHome.innerHTML = `<h3>Live TV now</h3><div class="rowwrap"><button class="arr l" aria-label="Scroll left">${ico("left")}</button><div class="row">${sks(8)}</div><button class="arr r" aria-label="Scroll right">${ico("right")}</button></div>`; const liveTvHomeRow = liveTvHome.querySelector(".row"); root.append(liveTvHome); api("/api/live-tv").then((d) => { const items = [...(d.stations || []), ...(d.international || []), ...(d.categories || []).flatMap((c) => c.items || [])].slice(0, 18); if (!items.length) { liveTvHome.remove(); return; } liveTvHomeRow.innerHTML = ""; items.forEach((i) => liveTvHomeRow.append(card(i))); liveTvHome.querySelector(".l").onclick = () => liveTvHomeRow.scrollBy({ left: -liveTvHomeRow.clientWidth * 0.8, behavior: "smooth" }); liveTvHome.querySelector(".r").onclick = () => liveTvHomeRow.scrollBy({ left: liveTvHomeRow.clientWidth * 0.8, behavior: "smooth" }); }).catch(() => liveTvHome.remove());
   add("Popular movies", { s: "popular-movies" });
   add("Popular shows", { s: "popular-series" });
   const rv = RV.all()[0];
