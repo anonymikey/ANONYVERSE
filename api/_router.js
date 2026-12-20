@@ -11,8 +11,11 @@ export async function session(request, domain, op, { prefer, skip = [] } = {}) {
   const cfg = await loadConfig(), d = cfg.domains[domain];
   const eligible = Object.values(cfg.providers).filter((p) => p.enabled !== false && p.ops?.[op]);
   let list;
-  if (d.mode === "manual") list = eligible.filter((p) => p.id === d.manual);
-  else { list = d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean); eligible.forEach((p) => !list.includes(p) && list.push(p)); }
+  if (d.mode === "manual") {
+    list = eligible.filter((p) => p.id === d.manual);
+    // Movie playback can fall through to another provider when the chosen one has no playable source.
+    if (domain === "movies" && op === "stream") for (const p of eligible) if (!list.includes(p)) list.push(p);
+  } else { list = d.order.map((id) => eligible.find((p) => p.id === id)).filter(Boolean); eligible.forEach((p) => !list.includes(p) && list.push(p)); }
   if (domain === "sports" && ["sports-live", "sports-today"].includes(op)) {
     list = eligible.filter((provider) => provider.id === "xcasper" || provider.id === "framex");
   } else if (domain === "sports" && d.mode === "manual") {
