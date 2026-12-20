@@ -72,7 +72,7 @@ export const slugify = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-"
 export const typeOfUrl = (u) => (/\.m3u8(\?|#|$)/i.test(u) || /[?&](format|type|fmt)=(m3u8|hls)\b/i.test(u) ? "hls" : "file");
 
 export function normTitle(x, k = "title") {
-  const p = x.poster ?? x.cover ?? x.image ?? x.coverUrl ?? x.thumbnail;
+  const p = x.poster ?? x.cover ?? x.image ?? x.coverUrl ?? x.thumbnail ?? x.coverImage ?? x.bannerImage;
   return {
     k, id: String(x.contentId ?? x.subjectId ?? x.id ?? ""), title: x.title ?? x.name ?? "Untitled",
     year: x.year ?? String(x.releaseDate ?? "").slice(0, 4), poster: img(p),

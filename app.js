@@ -492,6 +492,11 @@ function viewGrid(name, root) {
   paint(); load(true);
 }
 
+function viewAnime(root) {
+  const titles = ["One Piece", "Naruto", "Bleach", "Jujutsu Kaisen", "Demon Slayer", "Attack on Titan", "Dragon Ball", "Black Clover", "Solo Leveling", "My Hero Academia", "Tokyo Revengers", "Chainsaw Man"];
+  root.innerHTML = `<section class="sec"><h2>Anime</h2><p class="msg">Browse popular anime. Tap a title to open its episodes.</p></section>`;
+  titles.forEach((t) => root.append(mkRow(t, { anime: t }, { optional: 1 })));
+}
 let qSeq = 0;
 async function viewSearch(root) {
   const v = q.value.trim(), my = ++qSeq;
@@ -525,7 +530,7 @@ function render() {
   document.querySelectorAll("#nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
   $("#title").textContent = r === "search" ? "Search" : (NAV.find((n) => n[0] === r) || ["", "Home"])[1];
   if (r !== "search" && q.value) { q.value = ""; $("#qx").hidden = true; }
-  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (r === "music") viewMusic(root); else if (r === "sports") viewSports(root); else if (r === "live") viewLiveTV(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
+  const run = () => { root.innerHTML = ""; window.scrollTo(0, 0); if (r === "search") viewSearch(root); else if (r === "list") viewList(root); else if (r === "music") viewMusic(root); else if (r === "sports") viewSports(root); else if (r === "live") viewLiveTV(root); else if (r === "anime") viewAnime(root); else if (VIEWS[r]) viewGrid(r, root); else viewHome(root); if (r !== "home") hideSplash(); };
   document.startViewTransition ? document.startViewTransition(run) : run();
 }
 addEventListener("hashchange", render);
@@ -569,8 +574,16 @@ addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|SELECT|TEXTARE
 
 /* ---------- Detail ---------- */
 const dlg = $("#detail"), box = $("#dbox"); let dTok = 0;
-$("#dclose").onclick = () => dlg.close();
-dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+$("#dclose").onclick = () => { stopTrailers(); dlg.close(); };
+dlg.addEventListener("click", (e) => { if (e.target === dlg) { stopTrailers(); dlg.close(); } });
+dlg.addEventListener("close", stopTrailers);
+function stopTrailers() {
+  box.querySelectorAll("iframe.trailer, video.trailer").forEach((el) => {
+    if (el.tagName === "IFRAME") el.src = "";
+    else { try { el.pause(); } catch {} el.removeAttribute("src"); try { el.load(); } catch {} }
+    el.remove();
+  });
+}
 async function openDetail(it) {
   const tok = ++dTok;
   box.innerHTML = `<div class="dhero"><div class="ph" style="width:190px">${esc(it.title)}</div><div style="flex:1"><h2>${esc(it.title)}</h2><div class="dsk" style="width:60%"></div><div class="dsk"></div><div class="dsk" style="width:85%"></div></div></div>`;
@@ -827,6 +840,7 @@ function armStall() { // if nothing loads for 15s, ask the server for the next p
   }, cur.k === "sport" && lastS.type === "hls" ? 12000 : 15000);
 }
 function openPlayer(it, o = {}) {
+  try { stopTrailers(); } catch {}
   cur = { ...it, se: o.se, ep: o.ep, audio: o.type || "sub", max: o.max, label: o.label, audioFallback: false, sportsAutoPlay: o.sportsAutoPlay ?? it.k === "sport", sportsMuted: o.sportsMuted ?? it.k === "sport", sportsQueue: o.sportsQueue || [] }; fails = 0; stalls = 0; clearTimeout(stallT); pb.hidden = true; clearTimeout(nextT); if (isMedia(it)) RV.add(it);
   const notStarted = sportNotStarted(it);
   streamNotice.hidden = !notStarted;

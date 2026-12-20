@@ -427,3 +427,7 @@ main{min-height:60vh}
 @media (max-width:420px){
   #player .ctl select,#player .ctl .x{flex:1 1 100%}
 }
+
+/* Trailer previews stay responsive and do not overflow on small screens */
+.dbody .trailer{max-width:100%}
+@media (max-width:720px){ .dbody .trailer{max-height:220px} }
